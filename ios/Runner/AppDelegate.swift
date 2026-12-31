@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import Flutter
 import MediaPlayer
 import StoreKit
@@ -28,15 +29,25 @@ import UIKit
 /// Native iOS implementation for HushGlow:
 /// - Real-time AVAudioEngine DSP (Brown, Pink, White, Soft Shush) + custom crossfaded Shush loop
 /// - Lock-screen Now Playing controls & background playback
+/// - Bluetooth & AirPlay audio route observation + native AVRoutePickerView output switcher
 /// - On-demand microphone Crib Decibel Check (in-memory only) & Record Your Shush capture
 /// - Hardware brightness, idle timer wake lock, and StoreKit 2 optional Tip Jar
 final class HushGlowNativeBridge {
   private let messenger: FlutterBinaryMessenger
   private let audioEngine = HushGlowAudioEngine()
   private var originalBrightness: CGFloat?
+  private var bluetoothChannel: FlutterMethodChannel?
+  private var routePickerView: AVRoutePickerView?
+  private var routeChangeObserver: NSObjectProtocol?
 
   init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
+  }
+
+  deinit {
+    if let observer = routeChangeObserver {
+      NotificationCenter.default.removeObserver(observer)
+    }
   }
 
   func register() {
@@ -59,6 +70,26 @@ final class HushGlowNativeBridge {
     tipChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleTipJarCall(call, result: result)
     }
+
+    let btChannel = FlutterMethodChannel(name: "com.hushglow/bluetooth", binaryMessenger: messenger)
+    self.bluetoothChannel = btChannel
+    btChannel.setMethodCallHandler { [weak self] call, result in
+      self?.handleBluetoothCall(call, result: result)
+    }
+
+    routeChangeObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.routeChangeNotification,
+      object: AVAudioSession.sharedInstance(),
+      queue: .main
+    ) { [weak self] _ in
+      self?.handleAudioRouteChanged()
+    }
+  }
+
+  private func handleAudioRouteChanged() {
+    audioEngine.handleRouteChange()
+    let payload = buildAudioRouteState()
+    bluetoothChannel?.invokeMethod("onRouteChanged", arguments: payload)
   }
 
   private func handleAudioCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -233,6 +264,177 @@ final class HushGlowNativeBridge {
       result(["status": "unavailable", "message": "StoreKit 2 requires iOS 15+."])
     }
   }
+
+  private func handleBluetoothCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "getRouteState":
+      result(buildAudioRouteState())
+
+    case "requestBluetoothPermission":
+      // iOS AVAudioSession + AVRoutePickerView does not require CoreBluetooth scanning permission.
+      result(true)
+
+    case "selectDevice":
+      let targetId = args["deviceId"] as? String ?? "phone_speaker"
+      let state = buildAudioRouteState()
+      if let active = state["activeDevice"] as? [String: Any],
+         let activeId = active["id"] as? String,
+         activeId == targetId {
+        result(true)
+      } else {
+        // On iOS, switching between iPhone speaker and Bluetooth/AirPlay outputs uses AVRoutePickerView.
+        result(false)
+      }
+
+    case "openOutputPicker":
+      DispatchQueue.main.async { [weak self] in
+        result(self?.presentNativeOutputPicker() ?? false)
+      }
+
+    case "openBluetoothSettings":
+      DispatchQueue.main.async {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else {
+          result(false)
+          return
+        }
+        UIApplication.shared.open(url, options: [:]) { opened in
+          result(opened)
+        }
+      }
+
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func buildAudioRouteState() -> [String: Any] {
+    let session = AVAudioSession.sharedInstance()
+    let outputs = session.currentRoute.outputs
+
+    var devices: [[String: Any]] = []
+    var activeDevice: [String: Any]?
+    var hasPhoneSpeaker = false
+
+    for output in outputs {
+      let kind: String
+      let name: String
+      let id: String
+
+      switch output.portType {
+      case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP:
+        kind = "bluetooth"
+        name = output.portName.isEmpty ? "Bluetooth Speaker" : output.portName
+        id = output.uid.isEmpty ? "bt_\(name)" : output.uid
+      case .airPlay:
+        kind = "airplay_or_cast"
+        name = output.portName.isEmpty ? "AirPlay Audio" : output.portName
+        id = output.uid.isEmpty ? "airplay_\(name)" : output.uid
+      case .headphones, .lineOut, .usbAudio:
+        kind = "wired_headset"
+        name = output.portName.isEmpty ? "Wired Audio" : output.portName
+        id = output.uid.isEmpty ? "wired_\(name)" : output.uid
+      case .builtInSpeaker, .builtInReceiver:
+        kind = "phone_speaker"
+        name = "Phone Speaker"
+        id = "phone_speaker"
+        hasPhoneSpeaker = true
+      default:
+        kind = "other"
+        name = output.portName.isEmpty ? "Audio Output" : output.portName
+        id = output.uid.isEmpty ? "other_\(name)" : output.uid
+      }
+
+      let isPrimary = activeDevice == nil
+      let entry: [String: Any] = [
+        "id": id,
+        "name": name,
+        "kind": kind,
+        "isConnected": true,
+        "isActiveRoute": isPrimary,
+        "isPaired": kind == "bluetooth",
+      ]
+      devices.append(entry)
+      if isPrimary {
+        activeDevice = entry
+      }
+    }
+
+    if !hasPhoneSpeaker {
+      let phoneEntry: [String: Any] = [
+        "id": "phone_speaker",
+        "name": "Phone Speaker",
+        "kind": "phone_speaker",
+        "isConnected": true,
+        "isActiveRoute": activeDevice == nil,
+        "isPaired": false,
+      ]
+      devices.append(phoneEntry)
+      if activeDevice == nil {
+        activeDevice = phoneEntry
+      }
+    }
+
+    let resolvedActive = activeDevice ?? [
+      "id": "phone_speaker",
+      "name": "Phone Speaker",
+      "kind": "phone_speaker",
+      "isConnected": true,
+      "isActiveRoute": true,
+      "isPaired": false,
+    ]
+
+    return [
+      "activeDevice": resolvedActive,
+      "availableDevices": devices,
+      "bluetoothEnabled": true,
+      "permissionRequired": false,
+      "canOpenNativeRoutePicker": true,
+    ]
+  }
+
+  private func presentNativeOutputPicker() -> Bool {
+    audioEngine.prepareAudioSessionForPlayback()
+
+    guard let window = activeKeyWindow() else {
+      return false
+    }
+    let hostView = window.rootViewController?.view ?? window
+
+    let picker: AVRoutePickerView
+    if let existing = routePickerView {
+      picker = existing
+    } else {
+      let created = AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+      created.prioritizesVideoDevices = false
+      created.isHidden = true
+      routePickerView = created
+      picker = created
+    }
+
+    if picker.superview !== hostView {
+      picker.removeFromSuperview()
+      hostView.addSubview(picker)
+    }
+
+    for subview in picker.subviews {
+      if let button = subview as? UIButton {
+        button.sendActions(for: .touchUpInside)
+        return true
+      }
+    }
+    return false
+  }
+
+  private func activeKeyWindow() -> UIWindow? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    for scene in scenes {
+      if let key = scene.windows.first(where: { $0.isKeyWindow }) {
+        return key
+      }
+    }
+    return scenes.first?.windows.first
+  }
 }
 
 /// Real-time lock-free audio synthesizer and on-device shush/decibel processor.
@@ -269,11 +471,32 @@ final class HushGlowAudioEngine {
     configureRemoteCommands()
   }
 
+  func prepareAudioSessionForPlayback() {
+    configureAudioSession(forRecording: false)
+  }
+
+  func handleRouteChange() {
+    stateLock.lock()
+    let shouldPlay = isPlaying
+    stateLock.unlock()
+
+    guard shouldPlay else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      self.configureAudioSession(forRecording: false)
+      self.ensureEngineRunning()
+    }
+  }
+
   private func configureAudioSession(forRecording: Bool = false) {
     let session = AVAudioSession.sharedInstance()
     do {
       if forRecording {
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
+        try session.setCategory(
+          .playAndRecord,
+          mode: .measurement,
+          options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP]
+        )
       } else {
         try session.setCategory(.playback, mode: .default, options: [])
       }

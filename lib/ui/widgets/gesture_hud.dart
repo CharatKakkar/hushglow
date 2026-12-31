@@ -85,6 +85,8 @@ class GestureHud extends StatelessWidget {
         return Icons.volume_up_rounded;
       case GestureHudKind.modeSaved:
         return Icons.check_circle_outline_rounded;
+      case GestureHudKind.audioOutput:
+        return Icons.bluetooth_audio_rounded;
       case GestureHudKind.soundStatus:
       case null:
         return Icons.graphic_eq_rounded;

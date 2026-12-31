@@ -12,10 +12,12 @@ class SoundPickerSheet extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenShushRecorder,
+    this.onOpenBluetooth,
   });
 
   final HushGlowController controller;
   final VoidCallback onOpenShushRecorder;
+  final VoidCallback? onOpenBluetooth;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +163,87 @@ class SoundPickerSheet extends StatelessWidget {
                     );
                   }).toList(),
                 ),
+                if (onOpenBluetooth != null) ...[
+                  const SizedBox(height: 18),
+                  const Text(
+                    'AUDIO OUTPUT',
+                    style: TextStyle(
+                      color: HushGlowColors.textMuted,
+                      fontSize: 11,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenBluetooth!();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: controller.isBluetoothConnected
+                            ? HushGlowColors.primaryRed.withValues(alpha: 0.16)
+                            : HushGlowColors.cardSurface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: controller.isBluetoothConnected
+                              ? HushGlowColors.primaryRed
+                              : HushGlowColors.cardBorder,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            controller.isBluetoothConnected
+                                ? Icons.bluetooth_connected_rounded
+                                : Icons.bluetooth_rounded,
+                            size: 20,
+                            color: controller.isBluetoothConnected
+                                ? HushGlowColors.primaryRed
+                                : HushGlowColors.textSecondary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  controller.activeAudioDevice.name,
+                                  style: const TextStyle(
+                                    color: HushGlowColors.textPrimary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  controller.isBluetoothConnected
+                                      ? 'Connected via Bluetooth • Tap to switch'
+                                      : 'Tap to connect a Bluetooth speaker',
+                                  style: const TextStyle(
+                                    color: HushGlowColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: HushGlowColors.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

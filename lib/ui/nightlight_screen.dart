@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/hushglow_controller.dart';
 import '../theme/hushglow_theme.dart';
+import 'widgets/bluetooth_audio_sheet.dart';
 import 'widgets/controls_overlay.dart';
 import 'widgets/decibel_check_sheet.dart';
 import 'widgets/feed_timer_display.dart';
@@ -73,6 +74,7 @@ class _NightlightScreenState extends State<NightlightScreen>
       SoundPickerSheet(
         controller: widget.controller,
         onOpenShushRecorder: _openShushRecorder,
+        onOpenBluetooth: _openBluetoothAudio,
       ),
     );
   }
@@ -85,8 +87,17 @@ class _NightlightScreenState extends State<NightlightScreen>
     _openSheet(DecibelCheckSheet(controller: widget.controller));
   }
 
+  void _openBluetoothAudio() {
+    _openSheet(BluetoothAudioSheet(controller: widget.controller));
+  }
+
   void _openSettings() {
-    _openSheet(SettingsTipSheet(controller: widget.controller));
+    _openSheet(
+      SettingsTipSheet(
+        controller: widget.controller,
+        onOpenBluetooth: _openBluetoothAudio,
+      ),
+    );
   }
 
   @override
@@ -164,6 +175,7 @@ class _NightlightScreenState extends State<NightlightScreen>
                 onOpenShushRecorder: _openShushRecorder,
                 onOpenDecibelCheck: _openDecibelCheck,
                 onOpenSettings: _openSettings,
+                onOpenBluetooth: _openBluetoothAudio,
               ),
 
               // Accidental-touch Lock Overlay (2s hold-to-unlock)

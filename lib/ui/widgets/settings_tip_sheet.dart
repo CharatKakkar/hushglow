@@ -10,9 +10,11 @@ class SettingsTipSheet extends StatefulWidget {
   const SettingsTipSheet({
     super.key,
     required this.controller,
+    this.onOpenBluetooth,
   });
 
   final HushGlowController controller;
+  final VoidCallback? onOpenBluetooth;
 
   @override
   State<SettingsTipSheet> createState() => _SettingsTipSheetState();
@@ -74,6 +76,77 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (widget.onOpenBluetooth != null) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      widget.onOpenBluetooth!();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.controller.isBluetoothConnected
+                            ? HushGlowColors.primaryRed.withValues(alpha: 0.16)
+                            : HushGlowColors.cardSurface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: widget.controller.isBluetoothConnected
+                              ? HushGlowColors.primaryRed
+                              : HushGlowColors.cardBorder,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            widget.controller.isBluetoothConnected
+                                ? Icons.bluetooth_connected_rounded
+                                : Icons.bluetooth_rounded,
+                            size: 20,
+                            color: widget.controller.isBluetoothConnected
+                                ? HushGlowColors.primaryRed
+                                : HushGlowColors.textPrimary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Bluetooth Audio Device',
+                                  style: TextStyle(
+                                    color: HushGlowColors.textPrimary,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.controller.isBluetoothConnected
+                                      ? 'Connected: ${widget.controller.activeAudioDevice.name}'
+                                      : 'Output: ${widget.controller.activeAudioDevice.name} • Tap to connect',
+                                  style: const TextStyle(
+                                    color: HushGlowColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: HushGlowColors.textMuted,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(

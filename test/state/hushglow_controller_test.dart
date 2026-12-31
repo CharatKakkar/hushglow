@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hushglow/models/bluetooth_audio_device.dart';
 import 'package:hushglow/models/decibel_reading.dart';
 import 'package:hushglow/models/light_preset.dart';
 import 'package:hushglow/models/night_mode.dart';
 import 'package:hushglow/models/sound_profile.dart';
 import 'package:hushglow/models/tip_tier.dart';
 import 'package:hushglow/services/audio_engine_service.dart';
+import 'package:hushglow/services/bluetooth_audio_service.dart';
 import 'package:hushglow/services/decibel_meter_service.dart';
 import 'package:hushglow/services/device_control_service.dart';
 import 'package:hushglow/services/settings_storage_service.dart';
@@ -139,10 +143,84 @@ class FakeTipJar implements TipJarService {
       );
 }
 
+class FakeBluetoothAudio implements BluetoothAudioService {
+  final StreamController<AudioRouteState> _stream =
+      StreamController<AudioRouteState>.broadcast();
+
+  AudioRouteState currentState = AudioRouteState.initial;
+  bool selectSucceeds = true;
+  bool pickerOpened = false;
+  bool settingsOpened = false;
+  bool permissionGranted = true;
+  String? lastSelectedDeviceId;
+
+  void emitRoute(AudioRouteState next) {
+    currentState = next;
+    _stream.add(next);
+  }
+
+  @override
+  Stream<AudioRouteState> get routeStateStream => _stream.stream;
+
+  @override
+  Future<AudioRouteState> getRouteState() async => currentState;
+
+  @override
+  Future<bool> requestBluetoothPermission() async {
+    if (permissionGranted) {
+      currentState = AudioRouteState(
+        activeDevice: currentState.activeDevice,
+        availableDevices: currentState.availableDevices,
+        bluetoothEnabled: currentState.bluetoothEnabled,
+        permissionRequired: false,
+      );
+    }
+    return permissionGranted;
+  }
+
+  @override
+  Future<bool> selectDevice(String deviceId) async {
+    lastSelectedDeviceId = deviceId;
+    if (!selectSucceeds) return false;
+    final updated = currentState.availableDevices
+        .map((d) => d.copyWith(isActiveRoute: d.id == deviceId))
+        .toList();
+    final active = updated.firstWhere(
+      (d) => d.id == deviceId,
+      orElse: () => currentState.activeDevice,
+    );
+    currentState = AudioRouteState(
+      activeDevice: active,
+      availableDevices: updated,
+      bluetoothEnabled: currentState.bluetoothEnabled,
+      permissionRequired: currentState.permissionRequired,
+    );
+    return true;
+  }
+
+  @override
+  Future<bool> openOutputPicker() async {
+    pickerOpened = true;
+    return true;
+  }
+
+  @override
+  Future<bool> openBluetoothSettings() async {
+    settingsOpened = true;
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _stream.close();
+  }
+}
+
 void main() {
   late FakeAudioEngine audio;
   late FakeDeviceControl device;
   late FakeDecibelMeter decibel;
+  late FakeBluetoothAudio bluetooth;
   late MemorySettingsStorage storage;
   late HushGlowController controller;
 
@@ -150,6 +228,7 @@ void main() {
     audio = FakeAudioEngine();
     device = FakeDeviceControl();
     decibel = FakeDecibelMeter();
+    bluetooth = FakeBluetoothAudio();
     storage = MemorySettingsStorage();
     controller = HushGlowController(
       audioEngine: audio,
@@ -157,11 +236,15 @@ void main() {
       decibelMeter: decibel,
       storage: storage,
       tipJar: FakeTipJar(),
+      bluetoothAudio: bluetooth,
     );
     await controller.initialize();
   });
 
-  tearDown(() => controller.dispose());
+  tearDown(() {
+    controller.dispose();
+    bluetooth.dispose();
+  });
 
   test('initializes to Deep Red 20% with zero-glare wake lock enabled', () {
     expect(controller.lightPreset, LightPreset.deepRed);
@@ -196,6 +279,7 @@ void main() {
       decibelMeter: decibel,
       storage: storage,
       tipJar: FakeTipJar(),
+      bluetoothAudio: bluetooth,
     );
     await reloaded.initialize();
     await reloaded.activateNightMode(NightModeType.diaper);
@@ -255,5 +339,110 @@ void main() {
     await controller.deleteShushRecording('custom_shush_0');
     expect(controller.findShushSlot('custom_shush_0')!.hasRecording, isFalse);
     expect(controller.selectedSound, const SoundSelection.builtIn(BuiltInSound.brownNoise));
+  });
+
+  test('Bluetooth routing selects connected speaker, handles live stream updates, and opens settings for paired-only devices', () async {
+    const nurserySpeaker = BluetoothAudioDevice(
+      id: 'bt_101',
+      name: 'Nursery Speaker',
+      kind: AudioOutputKind.bluetooth,
+      isConnected: true,
+      isActiveRoute: false,
+      isPaired: true,
+    );
+    const pairedOnlyHeadphones = BluetoothAudioDevice(
+      id: 'bt_AA:BB',
+      name: 'Travel Buds',
+      kind: AudioOutputKind.bluetooth,
+      isConnected: false,
+      isActiveRoute: false,
+      isPaired: true,
+    );
+
+    bluetooth.currentState = const AudioRouteState(
+      activeDevice: BluetoothAudioDevice.phoneSpeaker,
+      availableDevices: [
+        nurserySpeaker,
+        pairedOnlyHeadphones,
+        BluetoothAudioDevice.phoneSpeaker,
+      ],
+    );
+    await controller.refreshAudioRoute();
+    expect(controller.isBluetoothConnected, isFalse);
+    expect(controller.audioRoute.bluetoothDevices.length, 2);
+
+    // Selecting a connected Bluetooth speaker routes audio to it
+    final routed = await controller.selectAudioDevice(nurserySpeaker);
+    expect(routed, isTrue);
+    expect(bluetooth.lastSelectedDeviceId, 'bt_101');
+    expect(controller.isBluetoothConnected, isTrue);
+    expect(controller.activeAudioDevice.name, 'Nursery Speaker');
+    expect(controller.hudKind, GestureHudKind.audioOutput);
+
+    // Selecting a paired-only device opens Bluetooth Settings
+    final pairedResult = await controller.selectAudioDevice(pairedOnlyHeadphones);
+    expect(pairedResult, isFalse);
+    expect(bluetooth.settingsOpened, isTrue);
+    expect(controller.bluetoothStatusMessage, contains('Travel Buds'));
+
+    // Live route disconnect stream updates state back to Phone Speaker
+    bluetooth.emitRoute(AudioRouteState.initial);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.isBluetoothConnected, isFalse);
+    expect(controller.activeAudioDevice.name, 'Phone Speaker');
+  });
+
+  test('Bluetooth selection falls back to native output picker when direct switch is unsupported (iOS)', () async {
+    const airPods = BluetoothAudioDevice(
+      id: 'ios_bt_1',
+      name: 'Nursery HomePod',
+      kind: AudioOutputKind.bluetooth,
+      isConnected: true,
+      isActiveRoute: false,
+      isPaired: true,
+    );
+    bluetooth.selectSucceeds = false;
+
+    final opened = await controller.selectAudioDevice(airPods);
+    expect(opened, isTrue);
+    expect(bluetooth.pickerOpened, isTrue);
+  });
+
+  test('AudioRouteState.fromMap parses native platform channel payloads cleanly', () {
+    final parsed = AudioRouteState.fromMap({
+      'activeDevice': {
+        'id': '42',
+        'name': 'Hatch Speaker',
+        'kind': 'bluetooth',
+        'isConnected': true,
+        'isActiveRoute': true,
+        'isPaired': true,
+      },
+      'availableDevices': [
+        {
+          'id': '42',
+          'name': 'Hatch Speaker',
+          'kind': 'bluetooth',
+          'isConnected': true,
+          'isActiveRoute': true,
+          'isPaired': true,
+        },
+        {
+          'id': 'phone_speaker',
+          'name': 'Phone Speaker',
+          'kind': 'phone_speaker',
+          'isConnected': true,
+          'isActiveRoute': false,
+          'isPaired': false,
+        },
+      ],
+      'bluetoothEnabled': true,
+      'permissionRequired': false,
+      'canOpenNativeRoutePicker': true,
+    });
+
+    expect(parsed.isBluetoothConnected, isTrue);
+    expect(parsed.activeDevice.name, 'Hatch Speaker');
+    expect(parsed.availableDevices.length, 2);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/bluetooth_audio_device.dart';
 import '../models/decibel_reading.dart';
 import '../models/light_preset.dart';
 import '../models/night_mode.dart';
@@ -10,17 +11,19 @@ import '../models/sleep_timer.dart';
 import '../models/sound_profile.dart';
 import '../models/tip_tier.dart';
 import '../services/audio_engine_service.dart';
+import '../services/bluetooth_audio_service.dart';
 import '../services/decibel_meter_service.dart';
 import '../services/device_control_service.dart';
 import '../services/settings_storage_service.dart';
 import '../services/tip_jar_service.dart';
 
-enum GestureHudKind { brightness, volume, soundStatus, modeSaved }
+enum GestureHudKind { brightness, volume, soundStatus, modeSaved, audioOutput }
 
 /// Central state controller for HushGlow.
 /// Coordinates nightlight brightness/color, real-time synthesized sound,
 /// context Night Modes, Sleep & Feed timers, Touch Lock, Safe Volume Cap,
-/// Crib Decibel Check, Custom Shush slots, and local-only persistence.
+/// Crib Decibel Check, Custom Shush slots, Bluetooth audio output routing,
+/// and local-only persistence.
 class HushGlowController extends ChangeNotifier {
   HushGlowController({
     required this._audioEngine,
@@ -28,8 +31,11 @@ class HushGlowController extends ChangeNotifier {
     required this._decibelMeter,
     required this._storage,
     required this._tipJar,
+    BluetoothAudioService? bluetoothAudio,
     this._overlayAutoHideDuration = const Duration(seconds: 5),
-  })  : _nightModes = NightModeConfig.defaults(),
+  })  : _bluetoothAudio = bluetoothAudio ?? NativeBluetoothAudioService(),
+        _ownsBluetoothAudio = bluetoothAudio == null,
+        _nightModes = NightModeConfig.defaults(),
         _shushSlots = ShushRecordingSlot.defaultSlots();
 
   final AudioEngineService _audioEngine;
@@ -37,6 +43,8 @@ class HushGlowController extends ChangeNotifier {
   final DecibelMeterService _decibelMeter;
   final SettingsStorageService _storage;
   final TipJarService _tipJar;
+  final BluetoothAudioService _bluetoothAudio;
+  final bool _ownsBluetoothAudio;
   final Duration _overlayAutoHideDuration;
 
   // Light state (PRD FR-1 default: Deep Red at 20% brightness)
@@ -78,6 +86,12 @@ class HushGlowController extends ChangeNotifier {
   String _hudLabel = '';
   double? _hudProgress;
   int _lastVolumeHapticBucket = 4;
+
+  // Bluetooth & audio output route state
+  AudioRouteState _audioRoute = AudioRouteState.initial;
+  bool _isRefreshingBluetooth = false;
+  String? _bluetoothStatusMessage;
+  StreamSubscription<AudioRouteState>? _routeSubscription;
 
   // Tip Jar prices (cached locally when online; offline defaults always work)
   Map<String, String> _tipPrices = {
@@ -128,6 +142,12 @@ class HushGlowController extends ChangeNotifier {
   String get hudLabel => _hudLabel;
   double? get hudProgress => _hudProgress;
   Map<String, String> get tipPrices => Map.unmodifiable(_tipPrices);
+
+  AudioRouteState get audioRoute => _audioRoute;
+  BluetoothAudioDevice get activeAudioDevice => _audioRoute.activeDevice;
+  bool get isBluetoothConnected => _audioRoute.isBluetoothConnected;
+  bool get isRefreshingBluetooth => _isRefreshingBluetooth;
+  String? get bluetoothStatusMessage => _bluetoothStatusMessage;
 
   String get activeSoundLabel {
     if (_selectedSound.isCustomShush) {
@@ -185,6 +205,10 @@ class HushGlowController extends ChangeNotifier {
     if (_safeVolumeCapEnabled && _volume > _safeVolumeCap) {
       _volume = _safeVolumeCap;
     }
+
+    _routeSubscription?.cancel();
+    _routeSubscription = _bluetoothAudio.routeStateStream.listen(_handleRouteStateUpdate);
+    await refreshAudioRoute(silent: true);
 
     await _syncHardwareBrightness();
     await _deviceControl.setWakeLock(_keepScreenAwake && _lightPreset != LightPreset.blackout);
@@ -604,6 +628,108 @@ class HushGlowController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // MARK: - Bluetooth & Audio Output Routing
+
+  Future<void> refreshAudioRoute({bool silent = false}) async {
+    if (!silent) {
+      _isRefreshingBluetooth = true;
+      _bluetoothStatusMessage = null;
+      notifyListeners();
+    }
+
+    final next = await _bluetoothAudio.getRouteState();
+    _audioRoute = next;
+    _isRefreshingBluetooth = false;
+    notifyListeners();
+  }
+
+  Future<bool> requestBluetoothPermission() async {
+    final granted = await _bluetoothAudio.requestBluetoothPermission();
+    await refreshAudioRoute(silent: true);
+    if (!granted) {
+      _bluetoothStatusMessage =
+          'Bluetooth permission is needed to list paired speakers. You can still connect via Bluetooth Settings.';
+      notifyListeners();
+    } else {
+      _bluetoothStatusMessage = null;
+      await _deviceControl.hapticConfirm();
+      notifyListeners();
+    }
+    return granted;
+  }
+
+  Future<bool> selectAudioDevice(BluetoothAudioDevice device) async {
+    _bluetoothStatusMessage = null;
+    if (!device.isConnected && device.isBluetooth) {
+      // Paired but not currently connected — open system picker / Bluetooth settings to connect.
+      final opened = await _bluetoothAudio.openBluetoothSettings();
+      _bluetoothStatusMessage = opened
+          ? 'Connect to ${device.name} in Bluetooth Settings, then return to HushGlow.'
+          : 'Turn on ${device.name} and connect it in your device Bluetooth Settings.';
+      notifyListeners();
+      return false;
+    }
+
+    final switched = await _bluetoothAudio.selectDevice(device.id);
+    if (switched) {
+      await _deviceControl.hapticConfirm();
+      await refreshAudioRoute(silent: true);
+      _showHud(GestureHudKind.audioOutput, 'Audio: ${device.name}', null);
+      notifyListeners();
+      return true;
+    }
+
+    // Some platforms (notably iOS) require the native route picker to switch outputs.
+    final pickerOpened = await _bluetoothAudio.openOutputPicker();
+    if (!pickerOpened) {
+      _bluetoothStatusMessage =
+          'Use Choose Audio Output or Bluetooth Settings to switch to ${device.name}.';
+      notifyListeners();
+    }
+    return pickerOpened;
+  }
+
+  Future<bool> openAudioOutputPicker() async {
+    await _deviceControl.hapticTick();
+    _bluetoothStatusMessage = null;
+    final opened = await _bluetoothAudio.openOutputPicker();
+    if (!opened) {
+      final settingsOpened = await _bluetoothAudio.openBluetoothSettings();
+      if (!settingsOpened) {
+        _bluetoothStatusMessage =
+            'Open your device Bluetooth settings to connect a speaker or headphones.';
+        notifyListeners();
+      }
+      return settingsOpened;
+    }
+    return true;
+  }
+
+  Future<bool> openBluetoothSettings() async {
+    await _deviceControl.hapticTick();
+    _bluetoothStatusMessage = null;
+    final opened = await _bluetoothAudio.openBluetoothSettings();
+    if (!opened) {
+      _bluetoothStatusMessage =
+          'Unable to open Bluetooth settings on this device.';
+      notifyListeners();
+    }
+    return opened;
+  }
+
+  void _handleRouteStateUpdate(AudioRouteState next) {
+    final previousId = _audioRoute.activeDevice.id;
+    _audioRoute = next;
+    if (next.activeDevice.id != previousId) {
+      _showHud(
+        GestureHudKind.audioOutput,
+        'Audio: ${next.activeDevice.name}',
+        null,
+      );
+    }
+    notifyListeners();
+  }
+
   // MARK: - Settings & Tip Jar
 
   Future<void> setKeepScreenAwake(bool enabled) async {
@@ -627,6 +753,7 @@ class HushGlowController extends ChangeNotifier {
 
   Future<void> handleAppLifecycleResume() async {
     await _syncHardwareBrightness();
+    await refreshAudioRoute(silent: true);
   }
 
   Future<void> loadTipPrices() async {
@@ -761,6 +888,10 @@ class HushGlowController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _routeSubscription?.cancel();
+    if (_ownsBluetoothAudio) {
+      _bluetoothAudio.dispose();
+    }
     _overlayTimer?.cancel();
     _hudTimer?.cancel();
     _feedTickTimer?.cancel();

@@ -91,4 +91,37 @@ void main() {
     expect(controller.isLocked, isTrue);
     expect(find.text('Locked • Hold 2s to unlock'), findsOneWidget);
   });
+
+  testWidgets('opens Bluetooth & Audio sheet from overlay quick pill and Settings', (tester) async {
+    final controller = _buildTestController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(HushGlowApp(controller: controller));
+    await tester.tap(find.byKey(const Key('nightlight_gesture_canvas')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Tap Bluetooth quick button in sound pill
+    await tester.tap(find.byKey(const Key('bluetooth_output_button')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Bluetooth & Audio'), findsOneWidget);
+    expect(find.text('Connect Bluetooth Device'), findsOneWidget);
+    expect(find.text('Bluetooth Settings'), findsOneWidget);
+    expect(find.text('Phone Speaker'), findsWidgets);
+
+    Navigator.of(tester.element(find.text('Bluetooth & Audio'))).pop();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Open Settings and verify Bluetooth Audio Device entry opens the sheet
+    await tester.tap(find.byKey(const Key('nightlight_gesture_canvas')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Bluetooth Audio Device'), findsOneWidget);
+
+    await tester.tap(find.text('Bluetooth Audio Device'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Bluetooth & Audio'), findsOneWidget);
+  });
 }

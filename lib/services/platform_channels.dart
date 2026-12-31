@@ -4,4 +4,5 @@ abstract final class HushGlowChannels {
   static const String device = 'com.hushglow/device';
   static const String decibel = 'com.hushglow/decibel';
   static const String tipJar = 'com.hushglow/tip_jar';
+  static const String bluetooth = 'com.hushglow/bluetooth';
 }

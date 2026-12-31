@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Requested strictly on-demand for Crib Decibel Check and Record Your Shush -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Bluetooth audio output detection and routing (requested strictly on-demand on Android 12+) -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
         android:label="HushGlow"

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'services/audio_engine_service.dart';
+import 'services/bluetooth_audio_service.dart';
 import 'services/decibel_meter_service.dart';
 import 'services/device_control_service.dart';
 import 'services/settings_storage_service.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
     decibelMeter: NativeDecibelMeterService(),
     storage: LocalFileSettingsStorage(deviceControl),
     tipJar: NativeTipJarService(),
+    bluetoothAudio: NativeBluetoothAudioService(),
   );
 
   await controller.initialize();

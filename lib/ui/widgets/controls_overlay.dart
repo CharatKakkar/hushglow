@@ -14,6 +14,7 @@ class ControlsOverlay extends StatelessWidget {
     required this.onOpenShushRecorder,
     required this.onOpenDecibelCheck,
     required this.onOpenSettings,
+    required this.onOpenBluetooth,
   });
 
   final HushGlowController controller;
@@ -21,6 +22,7 @@ class ControlsOverlay extends StatelessWidget {
   final VoidCallback onOpenShushRecorder;
   final VoidCallback onOpenDecibelCheck;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenBluetooth;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +142,7 @@ class ControlsOverlay extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 14),
-                // Sound quick pill (Play/Pause + open sound picker)
+                // Sound quick pill (Play/Pause + open sound picker + Bluetooth audio output)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
@@ -200,6 +202,8 @@ class ControlsOverlay extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 _soundSubtitle(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: HushGlowColors.textSecondary,
                                   fontSize: 12,
@@ -209,6 +213,44 @@ class ControlsOverlay extends StatelessWidget {
                           ),
                         ),
                       ),
+                      Semantics(
+                        label: controller.isBluetoothConnected
+                            ? 'Bluetooth audio connected to ${controller.activeAudioDevice.name}'
+                            : 'Connect Bluetooth audio device',
+                        button: true,
+                        child: GestureDetector(
+                          key: const Key('bluetooth_output_button'),
+                          onTap: () {
+                            controller.hideOverlay();
+                            onOpenBluetooth();
+                          },
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: controller.isBluetoothConnected
+                                  ? HushGlowColors.primaryRed.withValues(alpha: 0.22)
+                                  : HushGlowColors.cardSurface,
+                              border: Border.all(
+                                color: controller.isBluetoothConnected
+                                    ? HushGlowColors.primaryRed
+                                    : HushGlowColors.cardBorder,
+                              ),
+                            ),
+                            child: Icon(
+                              controller.isBluetoothConnected
+                                  ? Icons.bluetooth_connected_rounded
+                                  : Icons.bluetooth_rounded,
+                              color: controller.isBluetoothConnected
+                                  ? HushGlowColors.primaryRed
+                                  : HushGlowColors.textSecondary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         tooltip: 'Choose sound or timer',
                         onPressed: () {
@@ -250,11 +292,13 @@ class ControlsOverlay extends StatelessWidget {
   String _soundSubtitle() {
     final vol = '${(controller.volume * 100).round()}% vol';
     final rem = controller.sleepTimeRemaining;
-    if (rem != null) {
-      final mins = (rem.inSeconds / 60).ceil();
-      return '$vol • ${mins}m left';
+    final timerPart = rem != null
+        ? '${(rem.inSeconds / 60).ceil()}m left'
+        : controller.sleepTimer.label;
+    if (controller.isBluetoothConnected) {
+      return '$vol • $timerPart • ${controller.activeAudioDevice.name}';
     }
-    return '$vol • ${controller.sleepTimer.label}';
+    return '$vol • $timerPart';
   }
 }
 

@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import android.os.IBinder
@@ -44,6 +47,36 @@ class HushGlowAudioService : Service() {
         private const val CHANNEL_ID = "hushglow_playback"
         private const val NOTIFICATION_ID = 7001
         private const val SAMPLE_RATE = 44100
+
+        @Volatile
+        private var preferredDeviceId: Int = -1
+
+        @Volatile
+        private var activeTrack: AudioTrack? = null
+
+        fun setPreferredOutputDevice(context: Context, deviceId: Int) {
+            preferredDeviceId = deviceId
+            val track = activeTrack ?: return
+            applyPreferredDevice(context, track, deviceId)
+        }
+
+        fun getPreferredOutputDeviceId(): Int = preferredDeviceId
+
+        private fun applyPreferredDevice(context: Context, track: AudioTrack, deviceId: Int) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+            try {
+                if (deviceId < 0) {
+                    track.preferredDevice = null
+                    return
+                }
+                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                    ?: return
+                val target: AudioDeviceInfo? = audioManager
+                    .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    .firstOrNull { it.id == deviceId }
+                track.preferredDevice = target
+            } catch (_: Exception) {}
+        }
     }
 
     private val running = AtomicBoolean(false)
@@ -130,6 +163,9 @@ class HushGlowAudioService : Service() {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
+            activeTrack = track
+            applyPreferredDevice(this@HushGlowAudioService, track, preferredDeviceId)
+
             val pcm = ShortArray(bufferFrames)
             val rng = Random.Default
 
@@ -214,6 +250,9 @@ class HushGlowAudioService : Service() {
                     }
                 }
             } finally {
+                if (activeTrack === track) {
+                    activeTrack = null
+                }
                 try {
                     track.stop()
                     track.release()
