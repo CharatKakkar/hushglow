@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'device_control_service.dart';
 
-/// 100% local, zero-cloud JSON persistence for HushGlow preferences,
+/// 100% local, zero-cloud JSON persistence for ShushBaby preferences,
 /// customized Night Modes, safe volume cap, and custom Shush slot metadata.
 abstract class SettingsStorageService {
   Future<Map<String, dynamic>> load();
@@ -14,7 +14,7 @@ class LocalFileSettingsStorage implements SettingsStorageService {
   LocalFileSettingsStorage(this._deviceControl);
 
   final DeviceControlService _deviceControl;
-  static const String _fileName = 'hushglow_settings_v1.json';
+  static const String _fileName = 'shushbaby_settings_v1.json';
 
   Future<File?> _resolveFile() async {
     final dirPath = await _deviceControl.getAppDataDirectory();

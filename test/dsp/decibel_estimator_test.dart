@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hushglow/dsp/decibel_estimator.dart';
-import 'package:hushglow/models/decibel_reading.dart';
+import 'package:shushbaby/dsp/decibel_estimator.dart';
+import 'package:shushbaby/models/decibel_reading.dart';
 
 void main() {
   group('DecibelEstimator', () {

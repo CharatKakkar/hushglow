@@ -31,7 +31,7 @@ class NativeDecibelMeterService implements DecibelMeterService {
   NativeDecibelMeterService({
     MethodChannel? channel,
     DecibelEstimator? estimator,
-  })  : _channel = channel ?? const MethodChannel(HushGlowChannels.decibel),
+  })  : _channel = channel ?? const MethodChannel(ShushBabyChannels.decibel),
         _estimator = estimator ?? const DecibelEstimator();
 
   final MethodChannel _channel;

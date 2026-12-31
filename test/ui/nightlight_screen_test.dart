@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hushglow/app.dart';
-import 'package:hushglow/services/audio_engine_service.dart';
-import 'package:hushglow/services/decibel_meter_service.dart';
-import 'package:hushglow/services/device_control_service.dart';
-import 'package:hushglow/services/settings_storage_service.dart';
-import 'package:hushglow/services/tip_jar_service.dart';
-import 'package:hushglow/state/hushglow_controller.dart';
+import 'package:shushbaby/app.dart';
+import 'package:shushbaby/services/audio_engine_service.dart';
+import 'package:shushbaby/services/decibel_meter_service.dart';
+import 'package:shushbaby/services/device_control_service.dart';
+import 'package:shushbaby/services/settings_storage_service.dart';
+import 'package:shushbaby/services/tip_jar_service.dart';
+import 'package:shushbaby/state/shushbaby_controller.dart';
 
-HushGlowController _buildTestController() {
-  return HushGlowController(
+ShushBabyController _buildTestController() {
+  return ShushBabyController(
     audioEngine: NativeAudioEngineService(),
     deviceControl: NativeDeviceControlService(),
     decibelMeter: NativeDecibelMeterService(),
@@ -23,7 +23,7 @@ void main() {
     final controller = _buildTestController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(HushGlowApp(controller: controller));
+    await tester.pumpWidget(ShushBabyApp(controller: controller));
     expect(find.byKey(const Key('nightlight_gesture_canvas')), findsOneWidget);
     expect(controller.controlsVisible, isFalse);
 
@@ -46,7 +46,7 @@ void main() {
     final controller = _buildTestController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(HushGlowApp(controller: controller));
+    await tester.pumpWidget(ShushBabyApp(controller: controller));
     await tester.tap(find.byKey(const Key('nightlight_gesture_canvas')));
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -82,7 +82,7 @@ void main() {
     final controller = _buildTestController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(HushGlowApp(controller: controller));
+    await tester.pumpWidget(ShushBabyApp(controller: controller));
     await tester.tap(find.byKey(const Key('nightlight_gesture_canvas')));
     await tester.pump(const Duration(milliseconds: 300));
 

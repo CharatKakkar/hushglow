@@ -15,7 +15,7 @@ abstract class DeviceControlService {
 
 class NativeDeviceControlService implements DeviceControlService {
   NativeDeviceControlService({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel(HushGlowChannels.device);
+      : _channel = channel ?? const MethodChannel(ShushBabyChannels.device);
 
   final MethodChannel _channel;
 

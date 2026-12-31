@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Subtle, low-contrast red pill that appears briefly during full-screen
 /// brightness/volume drags or mode saves, then fades out automatically.
@@ -27,9 +27,9 @@ class GestureHud extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
-            color: HushGlowColors.sheetSurface.withValues(alpha: 0.88),
+            color: ShushBabyColors.sheetSurface.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: HushGlowColors.cardBorder),
+            border: Border.all(color: ShushBabyColors.cardBorder),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -40,13 +40,13 @@ class GestureHud extends StatelessWidget {
                   Icon(
                     _iconFor(kind),
                     size: 18,
-                    color: HushGlowColors.textPrimary,
+                    color: ShushBabyColors.textPrimary,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     label,
                     style: const TextStyle(
-                      color: HushGlowColors.textPrimary,
+                      color: ShushBabyColors.textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -62,9 +62,9 @@ class GestureHud extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: progress!.clamp(0.0, 1.0),
                       minHeight: 4,
-                      backgroundColor: HushGlowColors.cardBorder,
+                      backgroundColor: ShushBabyColors.cardBorder,
                       valueColor: const AlwaysStoppedAnimation<Color>(
-                        HushGlowColors.primaryRed,
+                        ShushBabyColors.primaryRed,
                       ),
                     ),
                   ),

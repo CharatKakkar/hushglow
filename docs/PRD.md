@@ -1,7 +1,7 @@
 # Product Requirements Document: Minimalist Baby Nightlight & White Noise App
 
 > [!NOTE]
-> **Working Name:** *HushGlow* (placeholder)  
+> **Working Name:** *ShushBaby* (placeholder)  
 > **Platforms:** iOS & Android (Cross-Platform)  
 > **Target Audience:** Parents and caregivers of newborns and infants (0–18 months)  
 > **Core Promise:** No ads. No subscriptions. No accounts. Zero bright flashes at 3 a.m. Works 100% offline.

@@ -7,7 +7,7 @@ import 'services/decibel_meter_service.dart';
 import 'services/device_control_service.dart';
 import 'services/settings_storage_service.dart';
 import 'services/tip_jar_service.dart';
-import 'state/hushglow_controller.dart';
+import 'state/shushbaby_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +24,7 @@ Future<void> main() async {
   );
 
   final deviceControl = NativeDeviceControlService();
-  final controller = HushGlowController(
+  final controller = ShushBabyController(
     audioEngine: NativeAudioEngineService(),
     deviceControl: deviceControl,
     decibelMeter: NativeDecibelMeterService(),
@@ -33,5 +33,5 @@ Future<void> main() async {
   );
 
   await controller.initialize();
-  runApp(HushGlowApp(controller: controller));
+  runApp(ShushBabyApp(controller: controller));
 }

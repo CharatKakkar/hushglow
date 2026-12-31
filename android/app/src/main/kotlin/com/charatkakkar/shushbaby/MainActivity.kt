@@ -1,4 +1,4 @@
-package com.hushglow.hushglow
+package com.charatkakkar.shushbaby
 
 import android.Manifest
 import android.content.Intent
@@ -15,29 +15,29 @@ class MainActivity : FlutterActivity() {
         private const val REQ_RECORD_AUDIO = 7010
     }
 
-    private lateinit var micRecorder: HushGlowMicRecorder
+    private lateinit var micRecorder: ShushBabyMicRecorder
     private var pendingMicAction: (() -> Unit)? = null
     private var pendingMicDenied: (() -> Unit)? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        micRecorder = HushGlowMicRecorder(File(filesDir, "shush_loops"))
+        micRecorder = ShushBabyMicRecorder(File(filesDir, "shush_loops"))
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, "com.hushglow/audio").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.shushbaby/audio").setMethodCallHandler { call, result ->
             when (call.method) {
                 "startSound", "switchSound" -> {
-                    val intent = Intent(this, HushGlowAudioService::class.java).apply {
-                        action = HushGlowAudioService.ACTION_START
-                        putExtra(HushGlowAudioService.EXTRA_SOUND_ID, call.argument<String>("soundId") ?: "brown_noise")
-                        putExtra(HushGlowAudioService.EXTRA_VOLUME, (call.argument<Double>("volume") ?: 0.4).toFloat())
+                    val intent = Intent(this, ShushBabyAudioService::class.java).apply {
+                        action = ShushBabyAudioService.ACTION_START
+                        putExtra(ShushBabyAudioService.EXTRA_SOUND_ID, call.argument<String>("soundId") ?: "brown_noise")
+                        putExtra(ShushBabyAudioService.EXTRA_VOLUME, (call.argument<Double>("volume") ?: 0.4).toFloat())
                         putExtra(
-                            HushGlowAudioService.EXTRA_FADE_MS,
+                            ShushBabyAudioService.EXTRA_FADE_MS,
                             call.argument<Int>("fadeMs") ?: call.argument<Int>("crossfadeMs") ?: 1800
                         )
-                        putExtra(HushGlowAudioService.EXTRA_CUSTOM_PATH, call.argument<String>("customFilePath"))
-                        putExtra(HushGlowAudioService.EXTRA_BLEND_BROWN, call.argument<Boolean>("blendBrownNoise") ?: false)
+                        putExtra(ShushBabyAudioService.EXTRA_CUSTOM_PATH, call.argument<String>("customFilePath"))
+                        putExtra(ShushBabyAudioService.EXTRA_BLEND_BROWN, call.argument<Boolean>("blendBrownNoise") ?: false)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startForegroundService(intent)
@@ -48,19 +48,19 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "stopSound" -> {
-                    val intent = Intent(this, HushGlowAudioService::class.java).apply {
-                        action = HushGlowAudioService.ACTION_STOP
-                        putExtra(HushGlowAudioService.EXTRA_FADE_MS, call.argument<Int>("fadeMs") ?: 1800)
+                    val intent = Intent(this, ShushBabyAudioService::class.java).apply {
+                        action = ShushBabyAudioService.ACTION_STOP
+                        putExtra(ShushBabyAudioService.EXTRA_FADE_MS, call.argument<Int>("fadeMs") ?: 1800)
                     }
                     startService(intent)
                     result.success(null)
                 }
 
                 "setVolume" -> {
-                    val intent = Intent(this, HushGlowAudioService::class.java).apply {
-                        action = HushGlowAudioService.ACTION_SET_VOLUME
-                        putExtra(HushGlowAudioService.EXTRA_VOLUME, (call.argument<Double>("volume") ?: 0.4).toFloat())
-                        putExtra(HushGlowAudioService.EXTRA_FADE_MS, call.argument<Int>("fadeMs") ?: 120)
+                    val intent = Intent(this, ShushBabyAudioService::class.java).apply {
+                        action = ShushBabyAudioService.ACTION_SET_VOLUME
+                        putExtra(ShushBabyAudioService.EXTRA_VOLUME, (call.argument<Double>("volume") ?: 0.4).toFloat())
+                        putExtra(ShushBabyAudioService.EXTRA_FADE_MS, call.argument<Int>("fadeMs") ?: 120)
                     }
                     startService(intent)
                     result.success(null)
@@ -93,7 +93,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "com.hushglow/device").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.shushbaby/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "getBrightness" -> {
                     val current = window.attributes.screenBrightness
@@ -120,7 +120,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "com.hushglow/decibel").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.shushbaby/decibel").setMethodCallHandler { call, result ->
             if (call.method != "sampleDecibels") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -137,7 +137,7 @@ class MainActivity : FlutterActivity() {
             )
         }
 
-        MethodChannel(messenger, "com.hushglow/tip_jar").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.shushbaby/tip_jar").setMethodCallHandler { call, result ->
             when (call.method) {
                 "fetchProducts" -> result.success(emptyMap<String, String>())
                 "purchaseTip" -> result.success(

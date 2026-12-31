@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hushglow/models/decibel_reading.dart';
-import 'package:hushglow/models/light_preset.dart';
-import 'package:hushglow/models/night_mode.dart';
-import 'package:hushglow/models/sound_profile.dart';
-import 'package:hushglow/models/tip_tier.dart';
-import 'package:hushglow/services/audio_engine_service.dart';
-import 'package:hushglow/services/decibel_meter_service.dart';
-import 'package:hushglow/services/device_control_service.dart';
-import 'package:hushglow/services/settings_storage_service.dart';
-import 'package:hushglow/services/tip_jar_service.dart';
-import 'package:hushglow/state/hushglow_controller.dart';
+import 'package:shushbaby/models/decibel_reading.dart';
+import 'package:shushbaby/models/light_preset.dart';
+import 'package:shushbaby/models/night_mode.dart';
+import 'package:shushbaby/models/sound_profile.dart';
+import 'package:shushbaby/models/tip_tier.dart';
+import 'package:shushbaby/services/audio_engine_service.dart';
+import 'package:shushbaby/services/decibel_meter_service.dart';
+import 'package:shushbaby/services/device_control_service.dart';
+import 'package:shushbaby/services/settings_storage_service.dart';
+import 'package:shushbaby/services/tip_jar_service.dart';
+import 'package:shushbaby/state/shushbaby_controller.dart';
 
 class FakeAudioEngine implements AudioEngineService {
   SoundSelection? lastSound;
@@ -144,14 +144,14 @@ void main() {
   late FakeDeviceControl device;
   late FakeDecibelMeter decibel;
   late MemorySettingsStorage storage;
-  late HushGlowController controller;
+  late ShushBabyController controller;
 
   setUp(() async {
     audio = FakeAudioEngine();
     device = FakeDeviceControl();
     decibel = FakeDecibelMeter();
     storage = MemorySettingsStorage();
-    controller = HushGlowController(
+    controller = ShushBabyController(
       audioEngine: audio,
       deviceControl: device,
       decibelMeter: decibel,
@@ -190,7 +190,7 @@ void main() {
     await controller.selectSound(const SoundSelection.builtIn(BuiltInSound.whiteNoise));
     await controller.saveCurrentAsNightModeDefault(NightModeType.diaper);
 
-    final reloaded = HushGlowController(
+    final reloaded = ShushBabyController(
       audioEngine: audio,
       deviceControl: device,
       decibelMeter: decibel,

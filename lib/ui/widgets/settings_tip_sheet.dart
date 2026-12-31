@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/tip_tier.dart';
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Dim settings drawer housing Safe Volume Cap, display preferences,
 /// offline privacy promise, and the optional non-intrusive Tip Jar.
@@ -12,7 +12,7 @@ class SettingsTipSheet extends StatefulWidget {
     required this.controller,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
 
   @override
   State<SettingsTipSheet> createState() => _SettingsTipSheetState();
@@ -59,7 +59,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: HushGlowColors.cardBorder,
+                      color: ShushBabyColors.cardBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -68,7 +68,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                 const Text(
                   'Settings',
                   style: TextStyle(
-                    color: HushGlowColors.textPrimary,
+                    color: ShushBabyColors.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
@@ -78,12 +78,12 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Safe Volume Cap',
-                    style: TextStyle(color: HushGlowColors.textPrimary, fontSize: 15),
+                    style: TextStyle(color: ShushBabyColors.textPrimary, fontSize: 15),
                   ),
                   subtitle: Text(
                     'Limits max volume to ${(widget.controller.safeVolumeCap * 100).round()}% based on Crib Check',
                     style: const TextStyle(
-                      color: HushGlowColors.textSecondary,
+                      color: ShushBabyColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -94,12 +94,12 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Keep screen awake while glowing',
-                    style: TextStyle(color: HushGlowColors.textPrimary, fontSize: 15),
+                    style: TextStyle(color: ShushBabyColors.textPrimary, fontSize: 15),
                   ),
                   subtitle: const Text(
                     'Automatically releases wake lock during Blackout',
                     style: TextStyle(
-                      color: HushGlowColors.textSecondary,
+                      color: ShushBabyColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -110,23 +110,23 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Restore brightness on exit',
-                    style: TextStyle(color: HushGlowColors.textPrimary, fontSize: 15),
+                    style: TextStyle(color: ShushBabyColors.textPrimary, fontSize: 15),
                   ),
                   subtitle: const Text(
                     'Returns system brightness when switching apps',
                     style: TextStyle(
-                      color: HushGlowColors.textSecondary,
+                      color: ShushBabyColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
                   value: widget.controller.restoreBrightnessOnExit,
                   onChanged: widget.controller.setRestoreBrightnessOnExit,
                 ),
-                const Divider(color: HushGlowColors.cardBorder, height: 28),
+                const Divider(color: ShushBabyColors.cardBorder, height: 28),
                 const Text(
-                  'SUPPORT HUSHGLOW (OPTIONAL TIP JAR)',
+                  'SUPPORT SHUSHBABY (OPTIONAL TIP JAR)',
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                     letterSpacing: 1.4,
                     fontWeight: FontWeight.w600,
@@ -134,9 +134,9 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'HushGlow is 100% free with zero ads, zero subscriptions, and zero tracking. Tips are completely optional.',
+                  'ShushBaby is 100% free with zero ads, zero subscriptions, and zero tracking. Tips are completely optional.',
                   style: TextStyle(
-                    color: HushGlowColors.textSecondary,
+                    color: ShushBabyColors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -155,9 +155,9 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: HushGlowColors.cardSurface,
+                          color: ShushBabyColors.cardSurface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: HushGlowColors.cardBorder),
+                          border: Border.all(color: ShushBabyColors.cardBorder),
                         ),
                         child: Row(
                           children: [
@@ -168,7 +168,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                                   Text(
                                     tier.title,
                                     style: const TextStyle(
-                                      color: HushGlowColors.textPrimary,
+                                      color: ShushBabyColors.textPrimary,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -176,7 +176,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                                   Text(
                                     tier.subtitle,
                                     style: const TextStyle(
-                                      color: HushGlowColors.textMuted,
+                                      color: ShushBabyColors.textMuted,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -186,7 +186,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                             Text(
                               price,
                               style: const TextStyle(
-                                color: HushGlowColors.textPrimary,
+                                color: ShushBabyColors.textPrimary,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -202,7 +202,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                   Text(
                     _tipStatus!,
                     style: const TextStyle(
-                      color: HushGlowColors.textPrimary,
+                      color: ShushBabyColors.textPrimary,
                       fontSize: 12,
                     ),
                   ),
@@ -211,7 +211,7 @@ class _SettingsTipSheetState extends State<SettingsTipSheet> {
                 const Text(
                   'Privacy Pledge: Works 100% offline in Airplane Mode. No accounts, no analytics, and no audio ever leaves your phone.',
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                   ),
                 ),

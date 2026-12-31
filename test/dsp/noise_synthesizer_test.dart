@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hushglow/dsp/noise_synthesizer.dart';
-import 'package:hushglow/models/sound_profile.dart';
+import 'package:shushbaby/dsp/noise_synthesizer.dart';
+import 'package:shushbaby/models/sound_profile.dart';
 
 double _rms(List<double> samples) {
   var sum = 0.0;

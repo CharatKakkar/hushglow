@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/night_mode.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Three large, thumb-friendly Night Mode pills (Feed / Diaper / Sleep).
 /// Tap activates the preset; long-press saves current settings as that mode's default.
@@ -40,13 +40,13 @@ class NightModeBar extends StatelessWidget {
                       height: 60,
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? HushGlowColors.primaryRed.withValues(alpha: 0.28)
-                            : HushGlowColors.cardSurface.withValues(alpha: 0.9),
+                            ? ShushBabyColors.primaryRed.withValues(alpha: 0.28)
+                            : ShushBabyColors.cardSurface.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: isSelected
-                              ? HushGlowColors.primaryRed
-                              : HushGlowColors.cardBorder,
+                              ? ShushBabyColors.primaryRed
+                              : ShushBabyColors.cardBorder,
                           width: isSelected ? 1.5 : 1.0,
                         ),
                       ),
@@ -57,16 +57,16 @@ class NightModeBar extends StatelessWidget {
                             _iconFor(mode),
                             size: 20,
                             color: isSelected
-                                ? HushGlowColors.textPrimary
-                                : HushGlowColors.textSecondary,
+                                ? ShushBabyColors.textPrimary
+                                : ShushBabyColors.textSecondary,
                           ),
                           const SizedBox(height: 4),
                           Text(
                             mode.label,
                             style: TextStyle(
                               color: isSelected
-                                  ? HushGlowColors.textPrimary
-                                  : HushGlowColors.textSecondary,
+                                  ? ShushBabyColors.textPrimary
+                                  : ShushBabyColors.textSecondary,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -84,7 +84,7 @@ class NightModeBar extends StatelessWidget {
         const Text(
           'Long-press a mode to save current light & sound as default',
           style: TextStyle(
-            color: HushGlowColors.textMuted,
+            color: ShushBabyColors.textMuted,
             fontSize: 11,
           ),
         ),

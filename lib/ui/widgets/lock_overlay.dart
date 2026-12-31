@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/hushglow_theme.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Full-screen accidental-touch lock overlay (PRD FR-6).
 /// Blocks all brightness/volume swipes; hold anywhere for 2 seconds to unlock
@@ -86,10 +86,10 @@ class _LockOverlayState extends State<LockOverlay>
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: HushGlowColors.oledBlack.withValues(alpha: 0.45),
+                    color: ShushBabyColors.oledBlack.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: HushGlowColors.cardBorder.withValues(alpha: 0.7),
+                      color: ShushBabyColors.cardBorder.withValues(alpha: 0.7),
                     ),
                   ),
                   child: const Row(
@@ -98,13 +98,13 @@ class _LockOverlayState extends State<LockOverlay>
                       Icon(
                         Icons.lock_outline_rounded,
                         size: 14,
-                        color: HushGlowColors.textSecondary,
+                        color: ShushBabyColors.textSecondary,
                       ),
                       SizedBox(width: 6),
                       Text(
                         'Locked • Hold 2s to unlock',
                         style: TextStyle(
-                          color: HushGlowColors.textSecondary,
+                          color: ShushBabyColors.textSecondary,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -128,9 +128,9 @@ class _LockOverlayState extends State<LockOverlay>
                         value: _holdController.value,
                         strokeWidth: 4,
                         backgroundColor:
-                            HushGlowColors.cardBorder.withValues(alpha: 0.4),
+                            ShushBabyColors.cardBorder.withValues(alpha: 0.4),
                         valueColor: const AlwaysStoppedAnimation<Color>(
-                          HushGlowColors.primaryRed,
+                          ShushBabyColors.primaryRed,
                         ),
                       ),
                     ),

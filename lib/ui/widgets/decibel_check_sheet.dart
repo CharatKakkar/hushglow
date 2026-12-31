@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/decibel_reading.dart';
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// On-demand 3-second Crib Decibel Check sheet (PRD FR-4).
 /// Strictly dim red/amber palette so checking crib volume never wakes baby.
@@ -12,7 +12,7 @@ class DecibelCheckSheet extends StatelessWidget {
     required this.controller,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +35,7 @@ class DecibelCheckSheet extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: HushGlowColors.cardBorder,
+                      color: ShushBabyColors.cardBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -44,7 +44,7 @@ class DecibelCheckSheet extends StatelessWidget {
                 const Text(
                   'Crib Decibel Check',
                   style: TextStyle(
-                    color: HushGlowColors.textPrimary,
+                    color: ShushBabyColors.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
@@ -53,7 +53,7 @@ class DecibelCheckSheet extends StatelessWidget {
                 const Text(
                   'Hold your phone near the crib mattress for 3 seconds while your sleep sound plays. Mic audio is analyzed in memory only and never saved.',
                   style: TextStyle(
-                    color: HushGlowColors.textSecondary,
+                    color: ShushBabyColors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -62,9 +62,9 @@ class DecibelCheckSheet extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: HushGlowColors.cardSurface,
+                    color: ShushBabyColors.cardSurface,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: HushGlowColors.cardBorder),
+                    border: Border.all(color: ShushBabyColors.cardBorder),
                   ),
                   child: checking
                       ? const Column(
@@ -74,14 +74,14 @@ class DecibelCheckSheet extends StatelessWidget {
                               height: 28,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: HushGlowColors.primaryRed,
+                                color: ShushBabyColors.primaryRed,
                               ),
                             ),
                             SizedBox(height: 12),
                             Text(
                               'Listening near crib (3 seconds)...',
                               style: TextStyle(
-                                color: HushGlowColors.textPrimary,
+                                color: ShushBabyColors.textPrimary,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -94,13 +94,13 @@ class DecibelCheckSheet extends StatelessWidget {
                                 Icon(
                                   Icons.hearing_rounded,
                                   size: 32,
-                                  color: HushGlowColors.textSecondary,
+                                  color: ShushBabyColors.textSecondary,
                                 ),
                                 SizedBox(height: 8),
                                 Text(
                                   'Target: 50 dB or lower at the crib',
                                   style: TextStyle(
-                                    color: HushGlowColors.textPrimary,
+                                    color: ShushBabyColors.textPrimary,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -109,7 +109,7 @@ class DecibelCheckSheet extends StatelessWidget {
                                 Text(
                                   'Tap below to measure room loudness',
                                   style: TextStyle(
-                                    color: HushGlowColors.textMuted,
+                                    color: ShushBabyColors.textMuted,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -125,7 +125,7 @@ class DecibelCheckSheet extends StatelessWidget {
                   Text(
                     controller.decibelError!,
                     style: const TextStyle(
-                      color: HushGlowColors.cautionTint,
+                      color: ShushBabyColors.cautionTint,
                       fontSize: 12,
                     ),
                   ),
@@ -137,9 +137,9 @@ class DecibelCheckSheet extends StatelessWidget {
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor:
-                          HushGlowColors.primaryRed.withValues(alpha: 0.28),
-                      foregroundColor: HushGlowColors.textPrimary,
-                      side: const BorderSide(color: HushGlowColors.primaryRed),
+                          ShushBabyColors.primaryRed.withValues(alpha: 0.28),
+                      foregroundColor: ShushBabyColors.textPrimary,
+                      side: const BorderSide(color: ShushBabyColors.primaryRed),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -156,7 +156,7 @@ class DecibelCheckSheet extends StatelessWidget {
                 const Text(
                   'Guidance note: Phone microphones provide approximate dBA readings and are not calibrated medical SPL meters. Always place sound devices across the room, never inside the crib.',
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                   ),
                 ),
@@ -181,9 +181,9 @@ class _ReadingSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badgeColor = switch (reading.zone) {
-      DecibelSafetyZone.safe => HushGlowColors.safeTint,
-      DecibelSafetyZone.caution => HushGlowColors.cautionTint,
-      DecibelSafetyZone.tooLoud => HushGlowColors.dangerTint,
+      DecibelSafetyZone.safe => ShushBabyColors.safeTint,
+      DecibelSafetyZone.caution => ShushBabyColors.cautionTint,
+      DecibelSafetyZone.tooLoud => ShushBabyColors.dangerTint,
     };
 
     return Column(
@@ -210,7 +210,7 @@ class _ReadingSummary extends StatelessWidget {
           reading.zone.guidance,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            color: HushGlowColors.textSecondary,
+            color: ShushBabyColors.textSecondary,
             fontSize: 13,
           ),
         ),
@@ -220,7 +220,7 @@ class _ReadingSummary extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
-                foregroundColor: HushGlowColors.textPrimary,
+                foregroundColor: ShushBabyColors.textPrimary,
                 side: BorderSide(color: badgeColor),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),

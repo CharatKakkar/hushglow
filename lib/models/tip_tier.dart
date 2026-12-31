@@ -15,19 +15,19 @@ class TipTier {
 
   static const List<TipTier> defaults = [
     TipTier(
-      productId: 'hushglow_tip_espresso',
+      productId: 'shushbaby_tip_espresso',
       title: 'Espresso',
       subtitle: 'Fuel a late-night bug fix',
       fallbackPrice: '\$1.99',
     ),
     TipTier(
-      productId: 'hushglow_tip_latte',
+      productId: 'shushbaby_tip_latte',
       title: 'Latte',
-      subtitle: 'Keep HushGlow ad-free forever',
+      subtitle: 'Keep ShushBaby ad-free forever',
       fallbackPrice: '\$4.99',
     ),
     TipTier(
-      productId: 'hushglow_tip_sleep',
+      productId: 'shushbaby_tip_sleep',
       title: 'Full Night\'s Sleep',
       subtitle: 'Support an independent parent dev',
       fallbackPrice: '\$9.99',

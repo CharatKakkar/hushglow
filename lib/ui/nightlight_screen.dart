@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../state/hushglow_controller.dart';
-import '../theme/hushglow_theme.dart';
+import '../state/shushbaby_controller.dart';
+import '../theme/shushbaby_theme.dart';
 import 'widgets/controls_overlay.dart';
 import 'widgets/decibel_check_sheet.dart';
 import 'widgets/feed_timer_display.dart';
@@ -13,7 +13,7 @@ import 'widgets/settings_tip_sheet.dart';
 import 'widgets/shush_recorder_sheet.dart';
 import 'widgets/sound_picker_sheet.dart';
 
-/// Primary full-screen gesture canvas for HushGlow (PRD FR-1).
+/// Primary full-screen gesture canvas for ShushBaby (PRD FR-1).
 /// Launches immediately into deep red with zero white flash and zero modals.
 class NightlightScreen extends StatefulWidget {
   const NightlightScreen({
@@ -21,7 +21,7 @@ class NightlightScreen extends StatefulWidget {
     required this.controller,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
 
   @override
   State<NightlightScreen> createState() => _NightlightScreenState();
@@ -62,7 +62,7 @@ class _NightlightScreenState extends State<NightlightScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: HushGlowColors.sheetSurface,
+      backgroundColor: ShushBabyColors.sheetSurface,
       barrierColor: Colors.black.withValues(alpha: 0.72),
       builder: (_) => child,
     );
@@ -92,7 +92,7 @@ class _NightlightScreenState extends State<NightlightScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HushGlowColors.oledBlack,
+      backgroundColor: ShushBabyColors.oledBlack,
       body: AnimatedBuilder(
         animation: Listenable.merge([widget.controller, _candlePulseController]),
         builder: (context, _) {
@@ -111,7 +111,7 @@ class _NightlightScreenState extends State<NightlightScreen>
               // Primary zero-glare full-screen gesture canvas
               Semantics(
                 label:
-                    'HushGlow nightlight canvas. Tap for controls, double tap to toggle sound, drag up or down for brightness, drag left or right for volume.',
+                    'ShushBaby nightlight canvas. Tap for controls, double tap to toggle sound, drag up or down for brightness, drag left or right for volume.',
                 child: GestureDetector(
                   key: const Key('nightlight_gesture_canvas'),
                   behavior: HitTestBehavior.opaque,

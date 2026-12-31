@@ -1,4 +1,4 @@
-# HushGlow
+# ShushBaby
 
 **Minimalist zero-glare red nightlight, real-time white noise, custom shush looper, and built-in crib decibel check for new parents (iOS & Android).**
 
@@ -34,11 +34,11 @@
 
 - `lib/dsp/` — Pure-Dart real-time DSP algorithms (`NoiseSynthesizer`, `ShushLoopProcessor`, `DecibelEstimator`) mirrored by native engines and thoroughly unit-tested.
 - `lib/models/` — Immutable domain models for light presets, sound profiles, Night Modes, sleep timers, decibel readings, shush slots, and tip tiers.
-- `lib/services/` — Thin `MethodChannel` bridges (`com.hushglow/audio`, `device`, `decibel`, `tip_jar`) + local-only JSON storage.
-- `lib/state/` — `HushGlowController` orchestrating light, audio, timers, modes, lock, safe cap, and local persistence.
+- `lib/services/` — Thin `MethodChannel` bridges (`com.shushbaby/audio`, `device`, `decibel`, `tip_jar`) + local-only JSON storage.
+- `lib/state/` — `ShushBabyController` orchestrating light, audio, timers, modes, lock, safe cap, and local persistence.
 - `lib/ui/` — Strict zero-glare dark-red / OLED true-black UI canvas and dim bottom sheets.
 - `ios/Runner/AppDelegate.swift` — Native `AVAudioEngine` real-time DSP, crossfade Shush capture, mic dBA sampler, `MPNowPlayingInfoCenter`, `UIScreen` brightness/wake lock, and StoreKit 2 Tip Jar.
-- `android/app/src/main/kotlin/com/hushglow/hushglow/` — Native `HushGlowAudioService` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK` + `AudioTrack` DSP), `HushGlowMicRecorder` (`AudioRecord` dBA + Shush WAV processor), and `MainActivity` bridges.
+- `android/app/src/main/kotlin/com/shushbaby/shushbaby/` — Native `ShushBabyAudioService` (`FOREGROUND_SERVICE_MEDIA_PLAYBACK` + `AudioTrack` DSP), `ShushBabyMicRecorder` (`AudioRecord` dBA + Shush WAV processor), and `MainActivity` bridges.
 - `docs/PRD.md` — Full Product Requirements Document.
 
 ---
@@ -61,6 +61,6 @@ flutter run
 
 ### Store Setup (Optional Tip Jar)
 Configure three consumable In-App Purchase product IDs in App Store Connect and Google Play Console:
-- `hushglow_tip_espresso` (\$1.99)
-- `hushglow_tip_latte` (\$4.99)
-- `hushglow_tip_sleep` (\$9.99)
+- `shushbaby_tip_espresso` (\$1.99)
+- `shushbaby_tip_latte` (\$4.99)
+- `shushbaby_tip_sleep` (\$9.99)

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/light_preset.dart';
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 import 'night_mode_bar.dart';
 
 /// Ultra-dim, auto-hiding overlay (5s timeout) shown when the parent taps the screen.
@@ -16,7 +16,7 @@ class ControlsOverlay extends StatelessWidget {
     required this.onOpenSettings,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
   final VoidCallback onOpenSoundPicker;
   final VoidCallback onOpenShushRecorder;
   final VoidCallback onOpenDecibelCheck;
@@ -39,100 +39,107 @@ class ControlsOverlay extends StatelessWidget {
                 // Top action row: Lock, Crib Decibel Check, Record Shush, Settings
                 Row(
                   children: [
-                    _DimActionButton(
-                      icon: Icons.lock_outline_rounded,
-                      label: 'Lock',
-                      onTap: controller.lockScreen,
+                    Expanded(
+                      child: _DimActionButton(
+                        icon: Icons.lock_outline_rounded,
+                        label: 'Lock',
+                        onTap: controller.lockScreen,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    _DimActionButton(
-                      icon: Icons.sensors_rounded,
-                      label: 'Crib dB',
-                      onTap: () {
-                        controller.hideOverlay();
-                        onOpenDecibelCheck();
-                      },
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _DimActionButton(
+                        icon: Icons.sensors_rounded,
+                        label: 'Crib dB',
+                        onTap: () {
+                          controller.hideOverlay();
+                          onOpenDecibelCheck();
+                        },
+                      ),
                     ),
-                    const Spacer(),
-                    _DimActionButton(
-                      icon: Icons.mic_none_rounded,
-                      label: 'Shush',
-                      onTap: () {
-                        controller.hideOverlay();
-                        onOpenShushRecorder();
-                      },
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _DimActionButton(
+                        icon: Icons.mic_none_rounded,
+                        label: 'Shush',
+                        onTap: () {
+                          controller.hideOverlay();
+                          onOpenShushRecorder();
+                        },
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    _DimActionButton(
-                      icon: Icons.tune_rounded,
-                      label: 'Settings',
-                      onTap: () {
-                        controller.hideOverlay();
-                        onOpenSettings();
-                      },
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _DimActionButton(
+                        icon: Icons.tune_rounded,
+                        label: 'Settings',
+                        onTap: () {
+                          controller.hideOverlay();
+                          onOpenSettings();
+                        },
+                      ),
                     ),
                   ],
                 ),
                 const Spacer(),
                 // Color preset pills
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: LightPreset.values.map((preset) {
                     final selected = controller.lightPreset == preset;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: Semantics(
-                        label: '${preset.label} light preset',
-                        selected: selected,
-                        button: true,
-                        child: GestureDetector(
-                          onTap: () => controller.setLightPreset(preset),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
+                    return Semantics(
+                      label: '${preset.label} light preset',
+                      selected: selected,
+                      button: true,
+                      child: GestureDetector(
+                        onTap: () => controller.setLightPreset(preset),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? ShushBabyColors.cardSurface
+                                : ShushBabyColors.oledBlack.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
                               color: selected
-                                  ? HushGlowColors.cardSurface
-                                  : HushGlowColors.oledBlack.withValues(alpha: 0.65),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: selected
-                                    ? HushGlowColors.primaryRed
-                                    : HushGlowColors.cardBorder,
+                                  ? ShushBabyColors.primaryRed
+                                  : ShushBabyColors.cardBorder,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: preset == LightPreset.blackout
+                                      ? ShushBabyColors.oledBlack
+                                      : preset.baseColor,
+                                  border: Border.all(
+                                    color: ShushBabyColors.textSecondary,
+                                    width: 0.8,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: preset == LightPreset.blackout
-                                        ? HushGlowColors.oledBlack
-                                        : preset.baseColor,
-                                    border: Border.all(
-                                      color: HushGlowColors.textSecondary,
-                                      width: 0.8,
-                                    ),
-                                  ),
+                              const SizedBox(width: 6),
+                              Text(
+                                preset.label,
+                                style: TextStyle(
+                                  color: selected
+                                      ? ShushBabyColors.textPrimary
+                                      : ShushBabyColors.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  preset.label,
-                                  style: TextStyle(
-                                    color: selected
-                                        ? HushGlowColors.textPrimary
-                                        : HushGlowColors.textSecondary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -144,9 +151,9 @@ class ControlsOverlay extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: HushGlowColors.sheetSurface.withValues(alpha: 0.92),
+                    color: ShushBabyColors.sheetSurface.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: HushGlowColors.cardBorder),
+                    border: Border.all(color: ShushBabyColors.cardBorder),
                   ),
                   child: Row(
                     children: [
@@ -163,16 +170,16 @@ class ControlsOverlay extends StatelessWidget {
                             height: 48,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: HushGlowColors.primaryRed.withValues(
+                              color: ShushBabyColors.primaryRed.withValues(
                                 alpha: controller.isPlaying ? 0.30 : 0.14,
                               ),
-                              border: Border.all(color: HushGlowColors.primaryRed),
+                              border: Border.all(color: ShushBabyColors.primaryRed),
                             ),
                             child: Icon(
                               controller.isPlaying
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
-                              color: HushGlowColors.textPrimary,
+                              color: ShushBabyColors.textPrimary,
                               size: 26,
                             ),
                           ),
@@ -192,7 +199,7 @@ class ControlsOverlay extends StatelessWidget {
                               Text(
                                 controller.activeSoundLabel,
                                 style: const TextStyle(
-                                  color: HushGlowColors.textPrimary,
+                                  color: ShushBabyColors.textPrimary,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -201,7 +208,7 @@ class ControlsOverlay extends StatelessWidget {
                               Text(
                                 _soundSubtitle(),
                                 style: const TextStyle(
-                                  color: HushGlowColors.textSecondary,
+                                  color: ShushBabyColors.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -217,7 +224,7 @@ class ControlsOverlay extends StatelessWidget {
                         },
                         icon: const Icon(
                           Icons.keyboard_arrow_up_rounded,
-                          color: HushGlowColors.textSecondary,
+                          color: ShushBabyColors.textSecondary,
                         ),
                       ),
                     ],
@@ -235,7 +242,7 @@ class ControlsOverlay extends StatelessWidget {
                   'Swipe up/down: light  •  Swipe left/right: volume  •  Double-tap: play/pause',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                   ),
                 ),
@@ -278,26 +285,32 @@ class _DimActionButton extends StatelessWidget {
         onTap: onTap,
         child: Container(
           height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: HushGlowColors.sheetSurface.withValues(alpha: 0.88),
+            color: ShushBabyColors.sheetSurface.withValues(alpha: 0.88),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: HushGlowColors.cardBorder),
+            border: Border.all(color: ShushBabyColors.cardBorder),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: HushGlowColors.textPrimary),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: HushGlowColors.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: ShushBabyColors.textPrimary),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: ShushBabyColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

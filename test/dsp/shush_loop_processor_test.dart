@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hushglow/dsp/shush_loop_processor.dart';
+import 'package:shushbaby/dsp/shush_loop_processor.dart';
 
 double _rms(Float64List samples) {
   var sum = 0.0;

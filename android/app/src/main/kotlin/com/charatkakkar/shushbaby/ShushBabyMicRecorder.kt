@@ -1,4 +1,4 @@
-package com.hushglow.hushglow
+package com.charatkakkar.shushbaby
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * 2. 3-10 second Record Your Shush capture with silence trimming,
  *    400ms equal-power crossfade looping, and RMS loudness normalization.
  */
-class HushGlowMicRecorder(private val storageDir: File) {
+class ShushBabyMicRecorder(private val storageDir: File) {
 
     companion object {
         private const val SAMPLE_RATE = 44100

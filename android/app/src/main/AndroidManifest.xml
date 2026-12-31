@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
-        android:label="HushGlow"
+        android:label="ShushBaby"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -31,7 +31,7 @@
         </activity>
 
         <service
-            android:name=".HushGlowAudioService"
+            android:name=".ShushBabyAudioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

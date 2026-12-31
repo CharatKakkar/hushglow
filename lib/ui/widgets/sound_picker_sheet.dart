@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/sleep_timer.dart';
 import '../../models/sound_profile.dart';
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Dim bottom sheet for choosing synthesized sounds, saved Custom Shush slots,
 /// and the sleep fade-out timer.
@@ -14,7 +14,7 @@ class SoundPickerSheet extends StatelessWidget {
     required this.onOpenShushRecorder,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
   final VoidCallback onOpenShushRecorder;
 
   @override
@@ -35,7 +35,7 @@ class SoundPickerSheet extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: HushGlowColors.cardBorder,
+                      color: ShushBabyColors.cardBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -46,7 +46,7 @@ class SoundPickerSheet extends StatelessWidget {
                     const Text(
                       'Sleep Sound',
                       style: TextStyle(
-                        color: HushGlowColors.textPrimary,
+                        color: ShushBabyColors.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -60,12 +60,12 @@ class SoundPickerSheet extends StatelessWidget {
                       icon: const Icon(
                         Icons.mic_none_rounded,
                         size: 18,
-                        color: HushGlowColors.primaryRed,
+                        color: ShushBabyColors.primaryRed,
                       ),
                       label: const Text(
                         'Record Shush',
                         style: TextStyle(
-                          color: HushGlowColors.textPrimary,
+                          color: ShushBabyColors.textPrimary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -87,7 +87,7 @@ class SoundPickerSheet extends StatelessWidget {
                 const Text(
                   'MY RECORDED SHUSH (ON-DEVICE)',
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                     letterSpacing: 1.4,
                     fontWeight: FontWeight.w600,
@@ -116,7 +116,7 @@ class SoundPickerSheet extends StatelessWidget {
                 const Text(
                   'SLEEP FADE TIMER (5-MIN GRADUAL FADE)',
                   style: TextStyle(
-                    color: HushGlowColors.textMuted,
+                    color: ShushBabyColors.textMuted,
                     fontSize: 11,
                     letterSpacing: 1.4,
                     fontWeight: FontWeight.w600,
@@ -136,21 +136,21 @@ class SoundPickerSheet extends StatelessWidget {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: selected
-                                  ? HushGlowColors.primaryRed.withValues(alpha: 0.28)
-                                  : HushGlowColors.cardSurface,
+                                  ? ShushBabyColors.primaryRed.withValues(alpha: 0.28)
+                                  : ShushBabyColors.cardSurface,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: selected
-                                    ? HushGlowColors.primaryRed
-                                    : HushGlowColors.cardBorder,
+                                    ? ShushBabyColors.primaryRed
+                                    : ShushBabyColors.cardBorder,
                               ),
                             ),
                             child: Text(
                               preset.label,
                               style: TextStyle(
                                 color: selected
-                                    ? HushGlowColors.textPrimary
-                                    : HushGlowColors.textSecondary,
+                                    ? ShushBabyColors.textPrimary
+                                    : ShushBabyColors.textSecondary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -196,13 +196,13 @@ class _SoundTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: selected
-                ? HushGlowColors.primaryRed.withValues(alpha: 0.22)
-                : HushGlowColors.cardSurface,
+                ? ShushBabyColors.primaryRed.withValues(alpha: 0.22)
+                : ShushBabyColors.cardSurface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? HushGlowColors.primaryRed
-                  : HushGlowColors.cardBorder,
+                  ? ShushBabyColors.primaryRed
+                  : ShushBabyColors.cardBorder,
             ),
           ),
           child: Row(
@@ -215,8 +215,8 @@ class _SoundTile extends StatelessWidget {
                         : Icons.mic_none_rounded),
                 size: 20,
                 color: selected
-                    ? HushGlowColors.primaryRed
-                    : HushGlowColors.textSecondary,
+                    ? ShushBabyColors.primaryRed
+                    : ShushBabyColors.textSecondary,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -227,8 +227,8 @@ class _SoundTile extends StatelessWidget {
                       title,
                       style: TextStyle(
                         color: enabled
-                            ? HushGlowColors.textPrimary
-                            : HushGlowColors.textSecondary,
+                            ? ShushBabyColors.textPrimary
+                            : ShushBabyColors.textSecondary,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -237,7 +237,7 @@ class _SoundTile extends StatelessWidget {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        color: HushGlowColors.textMuted,
+                        color: ShushBabyColors.textMuted,
                         fontSize: 12,
                       ),
                     ),
@@ -248,7 +248,7 @@ class _SoundTile extends StatelessWidget {
                 const Icon(
                   Icons.check_rounded,
                   size: 18,
-                  color: HushGlowColors.primaryRed,
+                  color: ShushBabyColors.primaryRed,
                 ),
             ],
           ),

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/hushglow_theme.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// Ultra-dim elapsed feed timer shown in Feed Night Mode (PRD FR-2).
 /// Readable from across a dark nursery; tap to reset to 00:00.
@@ -30,10 +30,10 @@ class FeedTimerDisplay extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           decoration: BoxDecoration(
-            color: HushGlowColors.oledBlack.withValues(alpha: 0.35),
+            color: ShushBabyColors.oledBlack.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: HushGlowColors.softAmber.withValues(alpha: 0.25),
+              color: ShushBabyColors.softAmber.withValues(alpha: 0.25),
             ),
           ),
           child: Column(
@@ -42,7 +42,7 @@ class FeedTimerDisplay extends StatelessWidget {
               const Text(
                 'FEED TIMER',
                 style: TextStyle(
-                  color: HushGlowColors.textSecondary,
+                  color: ShushBabyColors.textSecondary,
                   fontSize: 11,
                   letterSpacing: 2.0,
                   fontWeight: FontWeight.w600,
@@ -52,7 +52,7 @@ class FeedTimerDisplay extends StatelessWidget {
               Text(
                 _formatted,
                 style: const TextStyle(
-                  color: HushGlowColors.textPrimary,
+                  color: ShushBabyColors.textPrimary,
                   fontSize: 48,
                   fontWeight: FontWeight.w300,
                   fontFeatures: [FontFeature.tabularFigures()],
@@ -62,7 +62,7 @@ class FeedTimerDisplay extends StatelessWidget {
               const Text(
                 'Tap to reset',
                 style: TextStyle(
-                  color: HushGlowColors.textMuted,
+                  color: ShushBabyColors.textMuted,
                   fontSize: 11,
                 ),
               ),

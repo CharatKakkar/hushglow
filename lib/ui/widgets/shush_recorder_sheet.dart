@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/sound_profile.dart';
-import '../../state/hushglow_controller.dart';
-import '../../theme/hushglow_theme.dart';
+import '../../state/shushbaby_controller.dart';
+import '../../theme/shushbaby_theme.dart';
 
 /// On-device "Record Your Shush" bottom sheet (PRD FR-7).
 /// Supports up to 3 local slots with hold-to-record (3-10s), automatic
@@ -14,7 +14,7 @@ class ShushRecorderSheet extends StatefulWidget {
     required this.controller,
   });
 
-  final HushGlowController controller;
+  final ShushBabyController controller;
 
   @override
   State<ShushRecorderSheet> createState() => _ShushRecorderSheetState();
@@ -68,7 +68,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: HushGlowColors.cardBorder,
+                      color: ShushBabyColors.cardBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -77,16 +77,16 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                 const Text(
                   'Record Your Shush',
                   style: TextStyle(
-                    color: HushGlowColors.textPrimary,
+                    color: ShushBabyColors.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Record 3-10 seconds of your own voice or humming. HushGlow automatically trims silence, crossfades the loop seamlessly, and stores it only on this device.',
+                  'Record 3-10 seconds of your own voice or humming. ShushBaby automatically trims silence, crossfades the loop seamlessly, and stores it only on this device.',
                   style: TextStyle(
-                    color: HushGlowColors.textSecondary,
+                    color: ShushBabyColors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -109,13 +109,13 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: selected
-                                  ? HushGlowColors.primaryRed.withValues(alpha: 0.28)
-                                  : HushGlowColors.cardSurface,
+                                  ? ShushBabyColors.primaryRed.withValues(alpha: 0.28)
+                                  : ShushBabyColors.cardSurface,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: selected
-                                    ? HushGlowColors.primaryRed
-                                    : HushGlowColors.cardBorder,
+                                    ? ShushBabyColors.primaryRed
+                                    : ShushBabyColors.cardBorder,
                               ),
                             ),
                             child: Column(
@@ -123,7 +123,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                                 Text(
                                   slot.label,
                                   style: const TextStyle(
-                                    color: HushGlowColors.textPrimary,
+                                    color: ShushBabyColors.textPrimary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -134,7 +134,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                                       ? '${slot.durationSeconds.toStringAsFixed(1)}s'
                                       : 'Empty',
                                   style: const TextStyle(
-                                    color: HushGlowColors.textMuted,
+                                    color: ShushBabyColors.textMuted,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -162,12 +162,12 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: isRecording
-                              ? HushGlowColors.primaryRed.withValues(alpha: 0.35)
-                              : HushGlowColors.cardSurface,
+                              ? ShushBabyColors.primaryRed.withValues(alpha: 0.35)
+                              : ShushBabyColors.cardSurface,
                           border: Border.all(
                             color: isRecording
-                                ? HushGlowColors.primaryRed
-                                : HushGlowColors.cardBorder,
+                                ? ShushBabyColors.primaryRed
+                                : ShushBabyColors.cardBorder,
                             width: isRecording ? 3 : 1.5,
                           ),
                         ),
@@ -177,7 +177,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                             Icon(
                               isRecording ? Icons.mic_rounded : Icons.mic_none_rounded,
                               size: 34,
-                              color: HushGlowColors.textPrimary,
+                              color: ShushBabyColors.textPrimary,
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -185,7 +185,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                                   ? '${widget.controller.recordingElapsedSeconds}s / 10s'
                                   : 'Hold to Record',
                               style: const TextStyle(
-                                color: HushGlowColors.textPrimary,
+                                color: ShushBabyColors.textPrimary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -203,7 +203,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                       _statusMessage!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: HushGlowColors.textSecondary,
+                        color: ShushBabyColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -214,9 +214,9 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: HushGlowColors.cardSurface,
+                      color: ShushBabyColors.cardSurface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: HushGlowColors.cardBorder),
+                      border: Border.all(color: ShushBabyColors.cardBorder),
                     ),
                     child: Column(
                       children: [
@@ -225,7 +225,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                           title: const Text(
                             'Blend with faint Brown Noise',
                             style: TextStyle(
-                              color: HushGlowColors.textPrimary,
+                              color: ShushBabyColors.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
@@ -233,7 +233,7 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                           subtitle: const Text(
                             'Adds a gentle womb rumble underneath your voice',
                             style: TextStyle(
-                              color: HushGlowColors.textMuted,
+                              color: ShushBabyColors.textMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -247,9 +247,9 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: HushGlowColors.textPrimary,
+                                  foregroundColor: ShushBabyColors.textPrimary,
                                   side: const BorderSide(
-                                    color: HushGlowColors.primaryRed,
+                                    color: ShushBabyColors.primaryRed,
                                   ),
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                 ),
@@ -265,9 +265,9 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                             const SizedBox(width: 10),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: HushGlowColors.textSecondary,
+                                foregroundColor: ShushBabyColors.textSecondary,
                                 side: const BorderSide(
-                                  color: HushGlowColors.cardBorder,
+                                  color: ShushBabyColors.cardBorder,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,

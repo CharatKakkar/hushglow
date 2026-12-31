@@ -17,12 +17,12 @@ import '../services/tip_jar_service.dart';
 
 enum GestureHudKind { brightness, volume, soundStatus, modeSaved }
 
-/// Central state controller for HushGlow.
+/// Central state controller for ShushBaby.
 /// Coordinates nightlight brightness/color, real-time synthesized sound,
 /// context Night Modes, Sleep & Feed timers, Touch Lock, Safe Volume Cap,
 /// Crib Decibel Check, Custom Shush slots, and local-only persistence.
-class HushGlowController extends ChangeNotifier {
-  HushGlowController({
+class ShushBabyController extends ChangeNotifier {
+  ShushBabyController({
     required this._audioEngine,
     required this._deviceControl,
     required this._decibelMeter,
@@ -759,8 +759,17 @@ class HushGlowController extends ChangeNotifier {
     );
   }
 
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _overlayTimer?.cancel();
     _hudTimer?.cancel();
     _feedTickTimer?.cancel();

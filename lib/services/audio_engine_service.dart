@@ -46,11 +46,11 @@ abstract class AudioEngineService {
   });
 }
 
-/// Native iOS (`AVAudioEngine`) & Android (`HushGlowAudioService` / `AudioTrack`)
+/// Native iOS (`AVAudioEngine`) & Android (`ShushBabyAudioService` / `AudioTrack`)
 /// audio engine bridge with graceful fallback when running in headless tests.
 class NativeAudioEngineService implements AudioEngineService {
   NativeAudioEngineService({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel(HushGlowChannels.audio);
+      : _channel = channel ?? const MethodChannel(ShushBabyChannels.audio);
 
   final MethodChannel _channel;
 

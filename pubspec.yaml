@@ -1,4 +1,4 @@
-name: hushglow
+name: shushbaby
 description: "Minimalist zero-glare red nightlight, real-time white noise, custom shush looper, and crib decibel check for new parents."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -38,6 +38,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

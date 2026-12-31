@@ -1,4 +1,4 @@
-package com.hushglow.hushglow
+package com.charatkakkar.shushbaby
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -24,16 +24,16 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 /**
- * Foreground Media Playback Service for HushGlow.
+ * Foreground Media Playback Service for ShushBaby.
  * Synthesizes Brown, Pink, White, and Soft Shush noise in real time via AudioTrack
  * and loops user-recorded crossfaded Shush WAV files uninterrupted while screen-off.
  */
-class HushGlowAudioService : Service() {
+class ShushBabyAudioService : Service() {
 
     companion object {
-        const val ACTION_START = "com.hushglow.action.START"
-        const val ACTION_STOP = "com.hushglow.action.STOP"
-        const val ACTION_SET_VOLUME = "com.hushglow.action.SET_VOLUME"
+        const val ACTION_START = "com.shushbaby.action.START"
+        const val ACTION_STOP = "com.shushbaby.action.STOP"
+        const val ACTION_SET_VOLUME = "com.shushbaby.action.SET_VOLUME"
 
         const val EXTRA_SOUND_ID = "soundId"
         const val EXTRA_VOLUME = "volume"
@@ -41,7 +41,7 @@ class HushGlowAudioService : Service() {
         const val EXTRA_CUSTOM_PATH = "customFilePath"
         const val EXTRA_BLEND_BROWN = "blendBrown"
 
-        private const val CHANNEL_ID = "hushglow_playback"
+        private const val CHANNEL_ID = "shushbaby_playback"
         private const val NOTIFICATION_ID = 7001
         private const val SAMPLE_RATE = 44100
     }
@@ -224,7 +224,7 @@ class HushGlowAudioService : Service() {
                 }
             }
         }.apply {
-            name = "HushGlow-DSP"
+            name = "ShushBaby-DSP"
             priority = Thread.MAX_PRIORITY
             start()
         }
@@ -254,7 +254,7 @@ class HushGlowAudioService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "HushGlow Sleep Sound",
+                "ShushBaby Sleep Sound",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 setShowBadge(false)
@@ -272,7 +272,7 @@ class HushGlowAudioService : Service() {
             else -> "Brown Noise"
         }
 
-        val stopIntent = Intent(this, HushGlowAudioService::class.java).apply {
+        val stopIntent = Intent(this, ShushBabyAudioService::class.java).apply {
             action = ACTION_STOP
             putExtra(EXTRA_FADE_MS, 1000)
         }
@@ -291,7 +291,7 @@ class HushGlowAudioService : Service() {
         }
 
         return builder
-            .setContentTitle("HushGlow")
+            .setContentTitle("ShushBaby")
             .setContentText("Playing $soundLabel")
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setOngoing(true)

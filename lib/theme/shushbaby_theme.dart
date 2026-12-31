@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Strict zero-glare dark-red and OLED true-black theme system.
 /// Zero pure white or bright blue pixels anywhere in the UI.
-abstract final class HushGlowColors {
+abstract final class ShushBabyColors {
   static const Color oledBlack = Color(0xFF000000);
   static const Color sheetSurface = Color(0xFF140404);
   static const Color cardSurface = Color(0xFF1F0707);
@@ -17,39 +17,39 @@ abstract final class HushGlowColors {
   static const Color dangerTint = Color(0xFFE03A2E);
 }
 
-ThemeData buildHushGlowTheme() {
+ThemeData buildShushBabyTheme() {
   return ThemeData(
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: HushGlowColors.oledBlack,
-    canvasColor: HushGlowColors.sheetSurface,
+    scaffoldBackgroundColor: ShushBabyColors.oledBlack,
+    canvasColor: ShushBabyColors.sheetSurface,
     colorScheme: const ColorScheme.dark(
-      primary: HushGlowColors.primaryRed,
-      secondary: HushGlowColors.softAmber,
-      surface: HushGlowColors.sheetSurface,
-      onPrimary: HushGlowColors.oledBlack,
-      onSurface: HushGlowColors.textPrimary,
+      primary: ShushBabyColors.primaryRed,
+      secondary: ShushBabyColors.softAmber,
+      surface: ShushBabyColors.sheetSurface,
+      onPrimary: ShushBabyColors.oledBlack,
+      onSurface: ShushBabyColors.textPrimary,
     ),
     textTheme: const TextTheme(
       headlineSmall: TextStyle(
-        color: HushGlowColors.textPrimary,
+        color: ShushBabyColors.textPrimary,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.2,
       ),
       titleMedium: TextStyle(
-        color: HushGlowColors.textPrimary,
+        color: ShushBabyColors.textPrimary,
         fontWeight: FontWeight.w600,
       ),
       bodyMedium: TextStyle(
-        color: HushGlowColors.textSecondary,
+        color: ShushBabyColors.textSecondary,
         height: 1.4,
       ),
       labelLarge: TextStyle(
-        color: HushGlowColors.textPrimary,
+        color: ShushBabyColors.textPrimary,
         fontWeight: FontWeight.w600,
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: HushGlowColors.sheetSurface,
+      backgroundColor: ShushBabyColors.sheetSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -58,9 +58,9 @@ ThemeData buildHushGlowTheme() {
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return HushGlowColors.primaryRed;
+          return ShushBabyColors.primaryRed;
         }
-        return HushGlowColors.textMuted;
+        return ShushBabyColors.textMuted;
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {

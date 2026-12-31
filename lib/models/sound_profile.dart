@@ -1,4 +1,4 @@
-/// Sound profiles supported by HushGlow's real-time DSP engine and custom Shush looper.
+/// Sound profiles supported by ShushBaby's real-time DSP engine and custom Shush looper.
 enum BuiltInSound {
   brownNoise(
     id: 'brown_noise',

@@ -6,7 +6,7 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  private var hushGlowBridge: HushGlowNativeBridge?
+  private var shushBabyBridge: ShushBabyNativeBridge?
 
   override func application(
     _ application: UIApplication,
@@ -17,22 +17,22 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HushGlowNativeBridge") {
-      let bridge = HushGlowNativeBridge(messenger: registrar.messenger())
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ShushBabyNativeBridge") {
+      let bridge = ShushBabyNativeBridge(messenger: registrar.messenger())
       bridge.register()
-      self.hushGlowBridge = bridge
+      self.shushBabyBridge = bridge
     }
   }
 }
 
-/// Native iOS implementation for HushGlow:
+/// Native iOS implementation for ShushBaby:
 /// - Real-time AVAudioEngine DSP (Brown, Pink, White, Soft Shush) + custom crossfaded Shush loop
 /// - Lock-screen Now Playing controls & background playback
 /// - On-demand microphone Crib Decibel Check (in-memory only) & Record Your Shush capture
 /// - Hardware brightness, idle timer wake lock, and StoreKit 2 optional Tip Jar
-final class HushGlowNativeBridge {
+final class ShushBabyNativeBridge {
   private let messenger: FlutterBinaryMessenger
-  private let audioEngine = HushGlowAudioEngine()
+  private let audioEngine = ShushBabyAudioEngine()
   private var originalBrightness: CGFloat?
 
   init(messenger: FlutterBinaryMessenger) {
@@ -40,22 +40,22 @@ final class HushGlowNativeBridge {
   }
 
   func register() {
-    let audioChannel = FlutterMethodChannel(name: "com.hushglow/audio", binaryMessenger: messenger)
+    let audioChannel = FlutterMethodChannel(name: "com.shushbaby/audio", binaryMessenger: messenger)
     audioChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleAudioCall(call, result: result)
     }
 
-    let deviceChannel = FlutterMethodChannel(name: "com.hushglow/device", binaryMessenger: messenger)
+    let deviceChannel = FlutterMethodChannel(name: "com.shushbaby/device", binaryMessenger: messenger)
     deviceChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleDeviceCall(call, result: result)
     }
 
-    let decibelChannel = FlutterMethodChannel(name: "com.hushglow/decibel", binaryMessenger: messenger)
+    let decibelChannel = FlutterMethodChannel(name: "com.shushbaby/decibel", binaryMessenger: messenger)
     decibelChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleDecibelCall(call, result: result)
     }
 
-    let tipChannel = FlutterMethodChannel(name: "com.hushglow/tip_jar", binaryMessenger: messenger)
+    let tipChannel = FlutterMethodChannel(name: "com.shushbaby/tip_jar", binaryMessenger: messenger)
     tipChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleTipJarCall(call, result: result)
     }
@@ -236,7 +236,7 @@ final class HushGlowNativeBridge {
 }
 
 /// Real-time lock-free audio synthesizer and on-device shush/decibel processor.
-final class HushGlowAudioEngine {
+final class ShushBabyAudioEngine {
   private let engine = AVAudioEngine()
   private var sourceNode: AVAudioSourceNode?
   private let sampleRate: Double = 44100.0
@@ -307,7 +307,7 @@ final class HushGlowAudioEngine {
     }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [
       MPMediaItemPropertyTitle: title,
-      MPMediaItemPropertyArtist: "HushGlow",
+      MPMediaItemPropertyArtist: "ShushBaby",
       MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
     ]
   }

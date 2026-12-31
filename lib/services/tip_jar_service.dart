@@ -29,7 +29,7 @@ abstract class TipJarService {
 
 class NativeTipJarService implements TipJarService {
   NativeTipJarService({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel(HushGlowChannels.tipJar);
+      : _channel = channel ?? const MethodChannel(ShushBabyChannels.tipJar);
 
   final MethodChannel _channel;
 
@@ -59,12 +59,12 @@ class NativeTipJarService implements TipJarService {
         case 'succeeded':
           return const TipPurchaseResult(
             status: TipPurchaseStatus.succeeded,
-            message: 'Thank you so much for supporting HushGlow!',
+            message: 'Thank you so much for supporting ShushBaby!',
           );
         case 'cancelled':
           return const TipPurchaseResult(
             status: TipPurchaseStatus.cancelled,
-            message: 'Tip cancelled — HushGlow is always 100% free.',
+            message: 'Tip cancelled — ShushBaby is always 100% free.',
           );
         default:
           return TipPurchaseResult(
