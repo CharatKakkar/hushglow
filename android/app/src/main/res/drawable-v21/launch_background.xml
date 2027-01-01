@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Ultra-dark red (#120000) prevents any bright white flash at 3 a.m. -->
+    <item>
+        <color android:color="#120000" />
+    </item>
+</layer-list>
