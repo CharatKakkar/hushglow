@@ -162,7 +162,6 @@ class ControlsOverlay extends StatelessWidget {
                         button: true,
                         child: GestureDetector(
                           onTap: () {
-                            controller.keepOverlayAlive();
                             controller.togglePlayPause();
                           },
                           child: Container(

@@ -55,7 +55,7 @@ A single-screen, gesture-first nightlight and real-time sound machine designed f
 
 ## 4. User Flow & Screen Architecture
 
-The entire app centers on **one primary full-screen canvas**. Secondary tools (Mode Bar, Decibel Check, Shush Recorder, Settings Drawer) appear as ultra-dim dark-red overlays that auto-hide after 5 seconds of inactivity.
+The entire app centers on **one primary full-screen canvas**. Secondary tools (Mode Bar, Decibel Check, Shush Recorder, Settings Drawer) appear as ultra-dim dark-red overlays that stay visible while unlocked and are hidden only when the screen is locked.
 
 ```mermaid
 flowchart TD
@@ -87,7 +87,7 @@ flowchart TD
   - **Vertical drag anywhere:** Smoothly adjusts screen brightness (including system screen brightness down to hardware minimum, plus an additional black alpha overlay for sub-minimum dimming).
   - **Horizontal drag anywhere:** Smoothly adjusts app audio volume with subtle haptic ticks at 10% increments.
   - **Double tap anywhere:** Toggles audio play/pause with a smooth 2-second fade-in/fade-out.
-  - **Single tap anywhere:** Reveals minimal, low-contrast red controls; automatically hides after 5 seconds.
+  - **Controls:** Minimal, low-contrast red controls stay visible whenever the screen is unlocked. They are hidden only while the screen is locked (FR-6), leaving a clean color canvas.
 - **Smart exit dimming:** Restores the user's original system brightness smoothly when leaving the app (with an option to keep minimum brightness at night).
 
 ### FR-2: One-Tap Context "Night Modes"

@@ -29,7 +29,6 @@ class ShushBabyController extends ChangeNotifier {
     required this._decibelMeter,
     required this._storage,
     required this._tipJar,
-    this._overlayAutoHideDuration = const Duration(seconds: 5),
   })  : _nightModes = NightModeConfig.defaults(),
         _shushSlots = ShushRecordingSlot.defaultSlots();
 
@@ -38,7 +37,6 @@ class ShushBabyController extends ChangeNotifier {
   final DecibelMeterService _decibelMeter;
   final SettingsStorageService _storage;
   final TipJarService _tipJar;
-  final Duration _overlayAutoHideDuration;
 
   // Light state (PRD FR-1 default: Deep Red at 20% brightness)
   LightPreset _lightPreset = LightPreset.deepRed;
@@ -75,7 +73,6 @@ class ShushBabyController extends ChangeNotifier {
   String? _recordingError;
 
   // UI & Lock state (PRD FR-1, FR-6)
-  bool _controlsVisible = false;
   bool _isLocked = false;
   GestureHudKind? _hudKind;
   String _hudLabel = '';
@@ -88,7 +85,6 @@ class ShushBabyController extends ChangeNotifier {
   };
 
   // Timers
-  Timer? _overlayTimer;
   Timer? _hudTimer;
   Timer? _feedTickTimer;
   Timer? _sleepTickTimer;
@@ -126,7 +122,8 @@ class ShushBabyController extends ChangeNotifier {
   int get recordingElapsedSeconds => _recordingElapsedSeconds;
   String? get recordingError => _recordingError;
 
-  bool get controlsVisible => _controlsVisible;
+  /// Controls stay visible whenever the screen is unlocked; Lock hides them.
+  bool get controlsVisible => !_isLocked;
   bool get isLocked => _isLocked;
   GestureHudKind? get hudKind => _hudKind;
   String get hudLabel => _hudLabel;
@@ -199,30 +196,10 @@ class ShushBabyController extends ChangeNotifier {
 
   // MARK: - Full-Screen Gesture Handlers (FR-1)
 
-  void handleSingleTap() {
-    if (_isLocked) return;
-    _controlsVisible = !_controlsVisible;
-    if (_controlsVisible) {
-      _resetOverlayAutoHide();
-    } else {
-      _overlayTimer?.cancel();
-    }
-    notifyListeners();
-  }
+  /// Controls are always visible while unlocked, so a tap no longer toggles them.
+  void handleSingleTap() {}
 
-  void keepOverlayAlive() {
-    if (_controlsVisible) {
-      _resetOverlayAutoHide();
-    }
-  }
-
-  void hideOverlay() {
-    _overlayTimer?.cancel();
-    if (_controlsVisible) {
-      _controlsVisible = false;
-      notifyListeners();
-    }
-  }
+  void hideOverlay() {}
 
   Future<void> adjustBrightnessByDelta(double delta) async {
     if (_isLocked) return;
@@ -254,7 +231,6 @@ class ShushBabyController extends ChangeNotifier {
     await _syncHardwareBrightness();
     await _deviceControl.setWakeLock(_keepScreenAwake && preset != LightPreset.blackout);
     await _deviceControl.hapticTick();
-    keepOverlayAlive();
     _persistDebounced();
     notifyListeners();
   }
@@ -439,7 +415,6 @@ class ShushBabyController extends ChangeNotifier {
     } else {
       await startAudio(fadeMs: 1500);
     }
-    keepOverlayAlive();
     _persistDebounced();
     notifyListeners();
   }
@@ -470,8 +445,6 @@ class ShushBabyController extends ChangeNotifier {
 
   Future<void> lockScreen() async {
     _isLocked = true;
-    _controlsVisible = false;
-    _overlayTimer?.cancel();
     await _deviceControl.hapticConfirm();
     notifyListeners();
   }
@@ -699,14 +672,6 @@ class ShushBabyController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _resetOverlayAutoHide() {
-    _overlayTimer?.cancel();
-    _overlayTimer = Timer(_overlayAutoHideDuration, () {
-      _controlsVisible = false;
-      notifyListeners();
-    });
-  }
-
   void _showHud(GestureHudKind kind, String label, double? progress) {
     _hudKind = kind;
     _hudLabel = label;
@@ -843,7 +808,6 @@ class ShushBabyController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     if (_persistTimer?.isActive ?? false) _persistDebounced();
-    _overlayTimer?.cancel();
     _hudTimer?.cancel();
     _feedTickTimer?.cancel();
     _sleepTickTimer?.cancel();

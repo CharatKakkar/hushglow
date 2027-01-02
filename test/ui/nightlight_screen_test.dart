@@ -19,18 +19,15 @@ ShushBabyController _buildTestController() {
 }
 
 void main() {
-  testWidgets('launches zero-glare canvas, reveals controls on tap, activates Feed Mode', (tester) async {
+  testWidgets('launches zero-glare canvas, activates Feed Mode', (tester) async {
     final controller = _buildTestController();
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(ShushBabyApp(controller: controller));
     expect(find.byKey(const Key('nightlight_gesture_canvas')), findsOneWidget);
-    expect(controller.controlsVisible, isFalse);
-
-    // Single tap reveals dim controls overlay
-    await tester.tap(find.byKey(const Key('nightlight_gesture_canvas')));
-    await tester.pump(const Duration(milliseconds: 300));
+    // Controls are visible from launch while unlocked (hidden only when locked).
     expect(controller.controlsVisible, isTrue);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Feed'), findsOneWidget);
     expect(find.text('Diaper'), findsOneWidget);
     expect(find.text('Sleep'), findsOneWidget);
