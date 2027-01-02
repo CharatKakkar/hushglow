@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/light_preset.dart';
+import '../../models/night_mode.dart';
 import '../../state/shushbaby_controller.dart';
 import '../../theme/shushbaby_theme.dart';
 import 'night_mode_bar.dart';
@@ -14,6 +15,7 @@ class ControlsOverlay extends StatelessWidget {
     required this.onOpenShushRecorder,
     required this.onOpenDecibelCheck,
     required this.onOpenSettings,
+    required this.onOpenSaveToMode,
   });
 
   final ShushBabyController controller;
@@ -21,6 +23,7 @@ class ControlsOverlay extends StatelessWidget {
   final VoidCallback onOpenShushRecorder;
   final VoidCallback onOpenDecibelCheck;
   final VoidCallback onOpenSettings;
+  final void Function(NightModeType mode) onOpenSaveToMode;
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +237,7 @@ class ControlsOverlay extends StatelessWidget {
                 NightModeBar(
                   activeMode: controller.activeMode,
                   onSelectMode: controller.activateNightMode,
-                  onSaveModeDefault: controller.saveCurrentAsNightModeDefault,
+                  onSaveModeDefault: onOpenSaveToMode,
                 ),
                 const SizedBox(height: 10),
                 const Text(

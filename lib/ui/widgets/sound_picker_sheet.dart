@@ -12,10 +12,12 @@ class SoundPickerSheet extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenShushRecorder,
+    required this.onOpenSaveToMode,
   });
 
   final ShushBabyController controller;
   final VoidCallback onOpenShushRecorder;
+  final VoidCallback onOpenSaveToMode;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +162,19 @@ class SoundPickerSheet extends StatelessWidget {
                       ),
                     );
                   }).toList(),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      onOpenSaveToMode();
+                    },
+                    icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                    label: const Text('Save these settings to a Night Mode'),
+                  ),
                 ),
               ],
             ),

@@ -34,6 +34,9 @@ class NightModeConfig {
     this.autoDimAfterSeconds,
     this.autoDimTargetBrightness,
     this.fadeToBlackSeconds,
+    this.autoDim = false,
+    this.fadeToBlack = false,
+    this.hapticsEnabled = true,
   });
 
   final NightModeType type;
@@ -47,12 +50,24 @@ class NightModeConfig {
   final double? autoDimTargetBrightness;
   final int? fadeToBlackSeconds;
 
+  /// User-toggleable behaviours saved per mode.
+  final bool autoDim;
+  final bool fadeToBlack;
+  final bool hapticsEnabled;
+
+  static const int defaultAutoDimSeconds = 300;
+  static const double defaultAutoDimBrightness = 0.10;
+  static const int defaultFadeToBlackSeconds = 30;
+
   NightModeConfig copyWith({
     LightPreset? lightPreset,
     double? brightness,
     SoundSelection? sound,
     double? volume,
     SleepTimerPreset? sleepTimer,
+    bool? autoDim,
+    bool? fadeToBlack,
+    bool? hapticsEnabled,
   }) {
     return NightModeConfig(
       type: type,
@@ -65,6 +80,9 @@ class NightModeConfig {
       autoDimAfterSeconds: autoDimAfterSeconds,
       autoDimTargetBrightness: autoDimTargetBrightness,
       fadeToBlackSeconds: fadeToBlackSeconds,
+      autoDim: autoDim ?? this.autoDim,
+      fadeToBlack: fadeToBlack ?? this.fadeToBlack,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
     );
   }
 
@@ -75,6 +93,9 @@ class NightModeConfig {
         'sound': sound.id,
         'volume': volume,
         'sleepTimer': sleepTimer.id,
+        'autoDim': autoDim,
+        'fadeToBlack': fadeToBlack,
+        'hapticsEnabled': hapticsEnabled,
       };
 
   static NightModeConfig fromJson(
@@ -87,6 +108,9 @@ class NightModeConfig {
       sound: SoundSelection.fromId(json['sound'] as String?),
       volume: (json['volume'] as num?)?.toDouble(),
       sleepTimer: SleepTimerPreset.fromId(json['sleepTimer'] as String?),
+      autoDim: json['autoDim'] as bool?,
+      fadeToBlack: json['fadeToBlack'] as bool?,
+      hapticsEnabled: json['hapticsEnabled'] as bool?,
     );
   }
 
@@ -109,6 +133,7 @@ class NightModeConfig {
           sleepTimer: SleepTimerPreset.allNight,
           autoDimAfterSeconds: 300,
           autoDimTargetBrightness: 0.10,
+          autoDim: true,
         ),
         NightModeType.sleep: const NightModeConfig(
           type: NightModeType.sleep,
@@ -118,6 +143,7 @@ class NightModeConfig {
           volume: 0.45,
           sleepTimer: SleepTimerPreset.allNight,
           fadeToBlackSeconds: 30,
+          fadeToBlack: true,
         ),
       };
 }

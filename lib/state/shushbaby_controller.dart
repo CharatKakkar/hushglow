@@ -42,6 +42,7 @@ class ShushBabyController extends ChangeNotifier {
   LightPreset _lightPreset = LightPreset.deepRed;
   double _brightness = 0.20;
   bool _keepScreenAwake = true;
+  bool _hapticsEnabled = true;
   bool _restoreBrightnessOnExit = true;
 
   // Audio state
@@ -96,6 +97,7 @@ class ShushBabyController extends ChangeNotifier {
   LightPreset get lightPreset => _lightPreset;
   double get brightness => _brightness;
   bool get keepScreenAwake => _keepScreenAwake;
+  bool get hapticsEnabled => _hapticsEnabled;
   bool get restoreBrightnessOnExit => _restoreBrightnessOnExit;
   SoundSelection get selectedSound => _selectedSound;
   double get volume => _volume;
@@ -157,6 +159,7 @@ class ShushBabyController extends ChangeNotifier {
       _safeVolumeCap = ((data['safeVolumeCap'] as num?)?.toDouble() ?? 0.65).clamp(0.10, 1.0);
       _keepScreenAwake = (data['keepScreenAwake'] as bool?) ?? true;
       _restoreBrightnessOnExit = (data['restoreBrightnessOnExit'] as bool?) ?? true;
+      _hapticsEnabled = (data['hapticsEnabled'] as bool?) ?? true;
 
       final savedModes = data['nightModes'];
       if (savedModes is Map<String, dynamic>) {
@@ -230,7 +233,7 @@ class ShushBabyController extends ChangeNotifier {
     }
     await _syncHardwareBrightness();
     await _deviceControl.setWakeLock(_keepScreenAwake && preset != LightPreset.blackout);
-    await _deviceControl.hapticTick();
+    await _haptic(confirm: false);
     _persistDebounced();
     notifyListeners();
   }
@@ -241,7 +244,7 @@ class ShushBabyController extends ChangeNotifier {
     final bucket = (next * 10).round();
     if (bucket != _lastVolumeHapticBucket) {
       _lastVolumeHapticBucket = bucket;
-      await _deviceControl.hapticTick();
+      await _haptic(confirm: false);
     }
     _volume = next;
     if (_isPlaying) {
@@ -269,7 +272,7 @@ class ShushBabyController extends ChangeNotifier {
 
   Future<void> togglePlayPause() async {
     if (_isLocked) return;
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     if (_isPlaying) {
       await stopAudio();
     } else {
@@ -320,7 +323,7 @@ class ShushBabyController extends ChangeNotifier {
       if (slot == null || !slot.hasRecording) return;
     }
     _selectedSound = sound;
-    await _deviceControl.hapticTick();
+    await _haptic(confirm: false);
 
     if (_isPlaying) {
       final slot = sound.isCustomShush ? findShushSlot(sound.customSlotId!) : null;
@@ -340,7 +343,7 @@ class ShushBabyController extends ChangeNotifier {
 
   Future<void> setSleepTimer(SleepTimerPreset preset) async {
     _sleepTimer = preset;
-    await _deviceControl.hapticTick();
+    await _haptic(confirm: false);
     if (_isPlaying) {
       _scheduleSleepTimer();
     }
@@ -361,6 +364,7 @@ class ShushBabyController extends ChangeNotifier {
     _volume = config.volume.clamp(0.0, effectiveMaxVolume);
     _selectedSound = config.sound;
     _sleepTimer = config.sleepTimer;
+    _hapticsEnabled = config.hapticsEnabled;
 
     // Feed elapsed timer behavior
     if (config.showFeedTimer) {
@@ -373,11 +377,11 @@ class ShushBabyController extends ChangeNotifier {
     }
 
     // Diaper mode: auto-dim smoothly after 5 minutes
-    if (config.autoDimAfterSeconds != null && config.autoDimTargetBrightness != null) {
+    if (config.autoDim) {
       _diaperAutoDimTimer = Timer(
-        Duration(seconds: config.autoDimAfterSeconds!),
+        Duration(seconds: config.autoDimAfterSeconds ?? NightModeConfig.defaultAutoDimSeconds),
         () async {
-          _brightness = config.autoDimTargetBrightness!;
+          _brightness = config.autoDimTargetBrightness ?? NightModeConfig.defaultAutoDimBrightness;
           await _syncHardwareBrightness();
           notifyListeners();
         },
@@ -385,13 +389,13 @@ class ShushBabyController extends ChangeNotifier {
     }
 
     // Sleep mode: fade display smoothly to blackout over 30 seconds
-    if (config.fadeToBlackSeconds != null) {
-      _startFadeToBlackout(config.fadeToBlackSeconds!);
+    if (config.fadeToBlack) {
+      _startFadeToBlackout(config.fadeToBlackSeconds ?? NightModeConfig.defaultFadeToBlackSeconds);
     }
 
     await _syncHardwareBrightness();
     await _deviceControl.setWakeLock(_keepScreenAwake && _lightPreset != LightPreset.blackout);
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     if (_isPlaying) {
       String? path;
       var blend = false;
@@ -419,25 +423,47 @@ class ShushBabyController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Long-pressing a Night Mode pill saves current light, sound, volume, and timer as its default.
-  Future<void> saveCurrentAsNightModeDefault(NightModeType mode) async {
+  final Map<NightModeType, NightModeConfig> _previousModeConfigs = {};
+
+  /// Saves current light, sound, volume and timer (plus optional toggles) as
+  /// the mode's default. The previous config is kept so it can be undone.
+  Future<void> saveCurrentAsNightModeDefault(
+    NightModeType mode, {
+    bool? autoDim,
+    bool? fadeToBlack,
+    bool? hapticsEnabled,
+  }) async {
     final existing = _nightModes[mode]!;
+    _previousModeConfigs[mode] = existing;
     _nightModes[mode] = existing.copyWith(
       lightPreset: _lightPreset,
       brightness: _brightness,
       sound: _selectedSound,
       volume: _volume,
       sleepTimer: _sleepTimer,
+      autoDim: autoDim,
+      fadeToBlack: fadeToBlack,
+      hapticsEnabled: hapticsEnabled,
     );
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     _showHud(GestureHudKind.modeSaved, 'Saved ${mode.label} defaults', null);
+    _persistDebounced();
+    notifyListeners();
+  }
+
+  bool canUndoModeSave(NightModeType mode) => _previousModeConfigs.containsKey(mode);
+
+  Future<void> undoNightModeSave(NightModeType mode) async {
+    final previous = _previousModeConfigs.remove(mode);
+    if (previous == null) return;
+    _nightModes[mode] = previous;
     _persistDebounced();
     notifyListeners();
   }
 
   void resetFeedTimer() {
     _feedElapsed = Duration.zero;
-    _deviceControl.hapticTick();
+    _haptic(confirm: false);
     notifyListeners();
   }
 
@@ -445,14 +471,14 @@ class ShushBabyController extends ChangeNotifier {
 
   Future<void> lockScreen() async {
     _isLocked = true;
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     notifyListeners();
   }
 
   Future<void> unlockScreen() async {
     if (!_isLocked) return;
     _isLocked = false;
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     notifyListeners();
   }
 
@@ -491,7 +517,7 @@ class ShushBabyController extends ChangeNotifier {
         await _audioEngine.setVolume(volume: _volume, fadeMs: 400);
       }
     }
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     _persistDebounced();
     notifyListeners();
   }
@@ -560,7 +586,7 @@ class ShushBabyController extends ChangeNotifier {
       );
     }).toList();
 
-    await _deviceControl.hapticConfirm();
+    await _haptic(confirm: true);
     _persistDebounced();
     notifyListeners();
     return true;
@@ -670,6 +696,21 @@ class ShushBabyController extends ChangeNotifier {
           }(),
       ];
     } catch (_) {}
+  }
+
+  Future<void> _haptic({required bool confirm}) async {
+    if (!_hapticsEnabled) return;
+    if (confirm) {
+      await _deviceControl.hapticConfirm();
+    } else {
+      await _deviceControl.hapticTick();
+    }
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    _hapticsEnabled = enabled;
+    _persistDebounced();
+    notifyListeners();
   }
 
   void _showHud(GestureHudKind kind, String label, double? progress) {
@@ -788,6 +829,7 @@ class ShushBabyController extends ChangeNotifier {
         'safeVolumeCap': _safeVolumeCap,
         'keepScreenAwake': _keepScreenAwake,
         'restoreBrightnessOnExit': _restoreBrightnessOnExit,
+        'hapticsEnabled': _hapticsEnabled,
         'nightModes': {
           for (final entry in _nightModes.entries) entry.key.id: entry.value.toJson(),
         },

@@ -205,6 +205,35 @@ void main() {
     reloaded.dispose();
   });
 
+  test('saving a mode stores toggles, persists them, and can be undone', () async {
+    await controller.saveCurrentAsNightModeDefault(
+      NightModeType.feed,
+      autoDim: true,
+      fadeToBlack: true,
+      hapticsEnabled: false,
+    );
+    final saved = controller.nightModes[NightModeType.feed]!;
+    expect(saved.autoDim, isTrue);
+    expect(saved.fadeToBlack, isTrue);
+    expect(saved.hapticsEnabled, isFalse);
+
+    final reloaded = ShushBabyController(
+      audioEngine: audio,
+      deviceControl: device,
+      decibelMeter: decibel,
+      storage: storage,
+      tipJar: FakeTipJar(),
+    );
+    await reloaded.initialize();
+    expect(reloaded.nightModes[NightModeType.feed]!.hapticsEnabled, isFalse);
+    reloaded.dispose();
+
+    await controller.undoNightModeSave(NightModeType.feed);
+    final restored = controller.nightModes[NightModeType.feed]!;
+    expect(restored.autoDim, isFalse);
+    expect(restored.hapticsEnabled, isTrue);
+  });
+
   test('Crib Decibel Check applies Safe Volume Cap and clamps future swipes', () async {
     await controller.setVolumeDirect(0.80);
     await controller.startAudio();

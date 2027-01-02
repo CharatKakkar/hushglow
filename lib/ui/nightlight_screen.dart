@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../models/night_mode.dart';
 import '../state/shushbaby_controller.dart';
 import '../theme/shushbaby_theme.dart';
 import 'widgets/controls_overlay.dart';
@@ -9,6 +10,7 @@ import 'widgets/decibel_check_sheet.dart';
 import 'widgets/feed_timer_display.dart';
 import 'widgets/gesture_hud.dart';
 import 'widgets/lock_overlay.dart';
+import 'widgets/save_to_mode_sheet.dart';
 import 'widgets/settings_tip_sheet.dart';
 import 'widgets/shush_recorder_sheet.dart';
 import 'widgets/sound_picker_sheet.dart';
@@ -72,8 +74,13 @@ class _NightlightScreenState extends State<NightlightScreen>
       SoundPickerSheet(
         controller: widget.controller,
         onOpenShushRecorder: _openShushRecorder,
+        onOpenSaveToMode: _openSaveToMode,
       ),
     );
+  }
+
+  void _openSaveToMode([NightModeType? mode]) {
+    _openSheet(SaveToModeSheet(controller: widget.controller, initialMode: mode));
   }
 
   void _openShushRecorder() {
@@ -163,6 +170,7 @@ class _NightlightScreenState extends State<NightlightScreen>
                 onOpenShushRecorder: _openShushRecorder,
                 onOpenDecibelCheck: _openDecibelCheck,
                 onOpenSettings: _openSettings,
+                onOpenSaveToMode: _openSaveToMode,
               ),
 
               // Accidental-touch Lock Overlay (2s hold-to-unlock)
