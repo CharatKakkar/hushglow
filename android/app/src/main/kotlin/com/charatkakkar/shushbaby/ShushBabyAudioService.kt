@@ -69,31 +69,72 @@ class ShushBabyAudioService : Service() {
                 val customPath = intent.getStringExtra(EXTRA_CUSTOM_PATH)
                 val blend = intent.getBooleanExtra(EXTRA_BLEND_BROWN, false)
 
-                if (soundId.startsWith("custom_shush_") && !customPath.isNullOrEmpty()) {
-                    loadCustomWav(customPath)
-                }
-
-                activeSoundId = soundId
-                blendBrown = blend
-                stopWhenSilent = false
-                setGainTarget(volume, fadeMs)
                 startForeground(NOTIFICATION_ID, buildNotification(soundId))
-                ensureAudioThread()
+                synchronized(lifecycleLock) {
+                    stopWhenSilent = false
+                    val alreadyPlaying = running.get() && currentGain > 0.0002f
+                    val changed = soundId != activeSoundId ||
+                        blend != blendBrown ||
+                        soundId.startsWith("custom_shush_")
+                    if (alreadyPlaying && changed) {
+                        // Real crossfade: fade out old sound, swap at silence, fade in new.
+                        val half = max(50, fadeMs / 2)
+                        pendingSwap = PendingSwap(soundId, customPath, blend, volume, half)
+                        setGainTarget(0f, half)
+                    } else {
+                        pendingSwap = null
+                        applySound(soundId, customPath, blend)
+                        setGainTarget(volume, fadeMs)
+                    }
+                    ensureAudioThread()
+                }
             }
 
             ACTION_SET_VOLUME -> {
                 val volume = intent.getFloatExtra(EXTRA_VOLUME, 0.4f).coerceIn(0f, 1f)
                 val fadeMs = intent.getIntExtra(EXTRA_FADE_MS, 120).coerceAtLeast(30)
-                setGainTarget(volume, fadeMs)
+                synchronized(lifecycleLock) {
+                    val swap = pendingSwap
+                    if (swap != null) {
+                        // Mid-crossfade: keep fading out, apply new volume after the swap.
+                        pendingSwap = PendingSwap(swap.soundId, swap.customPath, swap.blend, volume, swap.halfMs)
+                    } else {
+                        setGainTarget(volume, fadeMs)
+                    }
+                }
             }
 
             ACTION_STOP -> {
                 val fadeMs = intent.getIntExtra(EXTRA_FADE_MS, 1800).coerceAtLeast(50)
-                stopWhenSilent = true
-                setGainTarget(0f, fadeMs)
+                synchronized(lifecycleLock) {
+                    pendingSwap = null
+                    stopWhenSilent = true
+                    setGainTarget(0f, fadeMs)
+                }
             }
         }
         return START_STICKY
+    }
+
+    private class PendingSwap(
+        val soundId: String,
+        val customPath: String?,
+        val blend: Boolean,
+        val volume: Float,
+        val halfMs: Int
+    )
+
+    private val lifecycleLock = Any()
+    @Volatile private var pendingSwap: PendingSwap? = null
+    @Volatile private var activeCustomPath: String? = null
+
+    private fun applySound(soundId: String, customPath: String?, blend: Boolean) {
+        if (soundId.startsWith("custom_shush_") && !customPath.isNullOrEmpty()) {
+            loadCustomWav(customPath)
+        }
+        activeCustomPath = customPath
+        activeSoundId = soundId
+        blendBrown = blend
     }
 
     private fun setGainTarget(target: Float, fadeMs: Int) {
@@ -103,7 +144,9 @@ class ShushBabyAudioService : Service() {
     }
 
     private fun ensureAudioThread() {
-        if (running.getAndSet(true)) return
+        synchronized(lifecycleLock) {
+            if (running.getAndSet(true)) return
+        }
 
         audioThread = Thread {
             val minBuf = AudioTrack.getMinBufferSize(
@@ -139,10 +182,21 @@ class ShushBabyAudioService : Service() {
             var shushPhase = 0.0
             val phaseInc = (2.0 * Math.PI * 0.45) / SAMPLE_RATE
 
+            var exitedForStop = false
             track.play()
 
             try {
                 while (running.get()) {
+                    val swap = pendingSwap
+                    if (swap != null && currentGain <= 0.0002f) {
+                        synchronized(lifecycleLock) {
+                            if (pendingSwap === swap) {
+                                applySound(swap.soundId, swap.customPath, swap.blend)
+                                pendingSwap = null
+                                setGainTarget(swap.volume, swap.halfMs)
+                            }
+                        }
+                    }
                     val sound = activeSoundId
                     val blend = blendBrown
                     val custom = customSamples
@@ -209,8 +263,14 @@ class ShushBabyAudioService : Service() {
                     track.write(pcm, 0, pcm.size)
 
                     if (stopWhenSilent && currentGain <= 0.0002f) {
-                        running.set(false)
-                        break
+                        // Decide exit atomically so a concurrent START can't be killed.
+                        synchronized(lifecycleLock) {
+                            if (stopWhenSilent) {
+                                running.set(false)
+                                exitedForStop = true
+                            }
+                        }
+                        if (exitedForStop) break
                     }
                 }
             } finally {
@@ -218,7 +278,7 @@ class ShushBabyAudioService : Service() {
                     track.stop()
                     track.release()
                 } catch (_: Exception) {}
-                if (stopWhenSilent) {
+                if (exitedForStop) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
@@ -234,19 +294,28 @@ class ShushBabyAudioService : Service() {
         val file = File(path)
         if (!file.exists() || file.length() <= 44) return
         try {
-            RandomAccessFile(file, "r").use { raf ->
-                val dataLen = (file.length() - 44).toInt()
-                val raw = ByteArray(dataLen)
-                raf.seek(44)
-                raf.readFully(raw)
-                val shortBuf = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                val floats = FloatArray(shortBuf.remaining())
-                for (i in floats.indices) {
-                    floats[i] = shortBuf.get(i) / 32768f
+            val bytes = file.readBytes()
+            val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            // Walk RIFF chunks to locate "data" rather than assuming a 44-byte header.
+            var pos = 12
+            var dataStart = -1
+            var dataLen = 0
+            while (pos + 8 <= bytes.size) {
+                val id = String(bytes, pos, 4, Charsets.US_ASCII)
+                val len = bb.getInt(pos + 4)
+                if (id == "data") {
+                    dataStart = pos + 8
+                    dataLen = minOf(len.toLong() and 0xFFFFFFFFL, (bytes.size - dataStart).toLong()).toInt()
+                    break
                 }
-                customSamples = floats
-                customIndex = 0
+                pos += 8 + len + (len and 1)
             }
+            if (dataStart < 0 || dataLen < 2) return
+            val shortBuf = ByteBuffer.wrap(bytes, dataStart, dataLen).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val floats = FloatArray(shortBuf.remaining())
+            for (i in floats.indices) floats[i] = shortBuf.get(i) / 32768f
+            customSamples = floats
+            customIndex = 0
         } catch (_: Exception) {}
     }
 

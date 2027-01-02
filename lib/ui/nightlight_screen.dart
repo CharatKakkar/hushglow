@@ -43,8 +43,7 @@ class _NightlightScreenState extends State<NightlightScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused) {
       widget.controller.handleAppLifecycleBackground();
     } else if (state == AppLifecycleState.resumed) {
       widget.controller.handleAppLifecycleResume();

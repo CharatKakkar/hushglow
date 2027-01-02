@@ -50,6 +50,12 @@ class ShushBabyMicRecorder(private val storageDir: File) {
             bufferSize
         )
 
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            return emptyMap()
+        }
+        var prevIn = 0.0
+        var prevOut = 0.0
         val pcm = ShortArray(2048)
         val readings = ArrayList<Double>()
         val endTime = System.currentTimeMillis() + max(500, durationMs)
@@ -58,10 +64,9 @@ class ShushBabyMicRecorder(private val storageDir: File) {
             recorder.startRecording()
             while (System.currentTimeMillis() < endTime) {
                 val read = recorder.read(pcm, 0, pcm.size)
-                if (read <= 0) continue
+                if (read < 0) break
+                if (read == 0) continue
 
-                var prevIn = 0.0
-                var prevOut = 0.0
                 var sumSq = 0.0
                 for (i in 0 until read) {
                     val x = pcm[i] / 32768.0
@@ -85,7 +90,8 @@ class ShushBabyMicRecorder(private val storageDir: File) {
             } catch (_: Exception) {}
         }
 
-        val avg = if (readings.isEmpty()) 35.0 else readings.average()
+        if (readings.isEmpty()) return emptyMap()
+        val avg = readings.average()
         val peak = readings.maxOrNull() ?: avg
         return mapOf(
             "averageDbA" to avg,
@@ -112,13 +118,20 @@ class ShushBabyMicRecorder(private val storageDir: File) {
             max(4096, minBuf)
         )
 
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            recordingShush.set(false)
+            return false
+        }
+
         shushThread = Thread {
             val pcm = ShortArray(2048)
             try {
                 recorder.startRecording()
                 while (recordingShush.get()) {
                     val read = recorder.read(pcm, 0, pcm.size)
-                    if (read <= 0) continue
+                    if (read < 0) break
+                    if (read == 0) continue
                     synchronized(shushChunks) {
                         for (i in 0 until read) {
                             shushChunks.add(pcm[i] / 32768f)
@@ -146,7 +159,7 @@ class ShushBabyMicRecorder(private val storageDir: File) {
             arr
         }
 
-        if (raw.size < SAMPLE_RATE) return null
+        if (raw.size < SAMPLE_RATE * 3) return null // PRD FR-7: min 3 s
         val processed = processShushLoop(raw)
         if (!storageDir.exists()) storageDir.mkdirs()
         val outFile = File(storageDir, "$slotId.wav")

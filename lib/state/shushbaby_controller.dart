@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -49,6 +50,7 @@ class ShushBabyController extends ChangeNotifier {
   SoundSelection _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
   double _volume = 0.40;
   bool _isPlaying = false;
+  double _sleepFadeFactor = 1.0;
   SleepTimerPreset _sleepTimer = SleepTimerPreset.allNight;
   Duration? _sleepTimeRemaining;
 
@@ -70,6 +72,7 @@ class ShushBabyController extends ChangeNotifier {
   List<ShushRecordingSlot> _shushSlots;
   String? _recordingSlotId;
   int _recordingElapsedSeconds = 0;
+  String? _recordingError;
 
   // UI & Lock state (PRD FR-1, FR-6)
   bool _controlsVisible = false;
@@ -121,6 +124,7 @@ class ShushBabyController extends ChangeNotifier {
   String? get recordingSlotId => _recordingSlotId;
   bool get isRecordingShush => _recordingSlotId != null;
   int get recordingElapsedSeconds => _recordingElapsedSeconds;
+  String? get recordingError => _recordingError;
 
   bool get controlsVisible => _controlsVisible;
   bool get isLocked => _isLocked;
@@ -182,6 +186,8 @@ class ShushBabyController extends ChangeNotifier {
       }
     }
 
+    await _relocateShushFiles();
+
     if (_safeVolumeCapEnabled && _volume > _safeVolumeCap) {
       _volume = _safeVolumeCap;
     }
@@ -221,6 +227,7 @@ class ShushBabyController extends ChangeNotifier {
   Future<void> adjustBrightnessByDelta(double delta) async {
     if (_isLocked) return;
     _cancelModeLightTimers();
+    _activeMode = null;
     if (_lightPreset == LightPreset.blackout && delta > 0) {
       _lightPreset = LightPreset.deepRed;
       _brightness = 0.05;
@@ -232,13 +239,14 @@ class ShushBabyController extends ChangeNotifier {
       'Light ${(_brightness * 100).round()}%',
       _brightness,
     );
-    _persistDebounced();
+    _persistSoon();
     notifyListeners();
   }
 
   Future<void> setLightPreset(LightPreset preset) async {
     if (_isLocked) return;
     _cancelModeLightTimers();
+    _activeMode = null;
     _lightPreset = preset;
     if (preset != LightPreset.blackout && _brightness < 0.05) {
       _brightness = 0.20;
@@ -261,7 +269,7 @@ class ShushBabyController extends ChangeNotifier {
     }
     _volume = next;
     if (_isPlaying) {
-      await _audioEngine.setVolume(volume: _volume, fadeMs: 80);
+      await _audioEngine.setVolume(volume: _volume * _sleepFadeFactor, fadeMs: 80);
     }
     final capSuffix =
         _safeVolumeCapEnabled && _volume >= _safeVolumeCap - 0.005 ? ' (Safe Cap)' : '';
@@ -270,14 +278,14 @@ class ShushBabyController extends ChangeNotifier {
       'Volume ${(_volume * 100).round()}%$capSuffix',
       _volume,
     );
-    _persistDebounced();
+    _persistSoon();
     notifyListeners();
   }
 
   Future<void> setVolumeDirect(double value) async {
     _volume = value.clamp(0.0, effectiveMaxVolume);
     if (_isPlaying) {
-      await _audioEngine.setVolume(volume: _volume, fadeMs: 120);
+      await _audioEngine.setVolume(volume: _volume * _sleepFadeFactor, fadeMs: 120);
     }
     _persistDebounced();
     notifyListeners();
@@ -321,6 +329,7 @@ class ShushBabyController extends ChangeNotifier {
 
   Future<void> stopAudio({int fadeMs = 1800}) async {
     _isPlaying = false;
+    _sleepFadeFactor = 1.0;
     _sleepTickTimer?.cancel();
     _sleepTimeRemaining = null;
     await _audioEngine.stopSound(fadeMs: fadeMs);
@@ -407,7 +416,29 @@ class ShushBabyController extends ChangeNotifier {
     await _syncHardwareBrightness();
     await _deviceControl.setWakeLock(_keepScreenAwake && _lightPreset != LightPreset.blackout);
     await _deviceControl.hapticConfirm();
-    await startAudio(fadeMs: 1500);
+    if (_isPlaying) {
+      String? path;
+      var blend = false;
+      if (_selectedSound.isCustomShush) {
+        final slot = findShushSlot(_selectedSound.customSlotId!);
+        if (slot == null || !slot.hasRecording || slot.filePath == null) {
+          _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
+        } else {
+          path = slot.filePath;
+          blend = slot.blendWithBrownNoise;
+        }
+      }
+      await _audioEngine.switchSound(
+        sound: _selectedSound,
+        volume: _volume,
+        crossfadeMs: 1500,
+        customFilePath: path,
+        blendBrownNoise: blend,
+      );
+      _scheduleSleepTimer();
+    } else {
+      await startAudio(fadeMs: 1500);
+    }
     keepOverlayAlive();
     _persistDebounced();
     notifyListeners();
@@ -510,8 +541,13 @@ class ShushBabyController extends ChangeNotifier {
     if (_isPlaying) {
       await stopAudio(fadeMs: 250);
     }
+    _recordingError = null;
     final started = await _audioEngine.startShushRecording(slotId: slotId);
-    if (!started) return false;
+    if (!started) {
+      _recordingError = 'Could not start recording. Check microphone permission.';
+      notifyListeners();
+      return false;
+    }
 
     _recordingSlotId = slotId;
     _recordingElapsedSeconds = 0;
@@ -537,6 +573,7 @@ class ShushBabyController extends ChangeNotifier {
     final result = await _audioEngine.stopShushRecording(slotId: slotId);
     _recordingElapsedSeconds = 0;
     if (result == null) {
+      _recordingError = 'Recording too short. Please record at least 3 seconds.';
       notifyListeners();
       return false;
     }
@@ -620,6 +657,7 @@ class ShushBabyController extends ChangeNotifier {
   }
 
   Future<void> handleAppLifecycleBackground() async {
+    if (_persistTimer?.isActive ?? false) _persistDebounced();
     if (_restoreBrightnessOnExit) {
       await _deviceControl.restoreSystemBrightness();
     }
@@ -639,6 +677,27 @@ class ShushBabyController extends ChangeNotifier {
   }
 
   // MARK: - Internal helpers
+
+  /// Saved absolute paths can go stale (e.g. iOS container path changes after an
+  /// update). Re-resolve by file name under the current app data directory.
+  Future<void> _relocateShushFiles() async {
+    try {
+      final base = await _deviceControl.getAppDataDirectory();
+      if (base == null || base.isEmpty) return;
+      _shushSlots = [
+        for (final slot in _shushSlots)
+          () {
+            final path = slot.filePath;
+            if (!slot.hasRecording || path == null || File(path).existsSync()) {
+              return slot;
+            }
+            final name = path.split(RegExp(r'[\\/]')).last;
+            final candidate = '$base${Platform.pathSeparator}shush_loops${Platform.pathSeparator}$name';
+            return File(candidate).existsSync() ? slot.copyWith(filePath: candidate) : slot;
+          }(),
+      ];
+    } catch (_) {}
+  }
 
   void _resetOverlayAutoHide() {
     _overlayTimer?.cancel();
@@ -692,6 +751,7 @@ class ShushBabyController extends ChangeNotifier {
 
   void _scheduleSleepTimer() {
     _sleepTickTimer?.cancel();
+    _sleepFadeFactor = 1.0;
     final duration = _sleepTimer.duration;
     if (duration == null) {
       _sleepTimeRemaining = null;
@@ -699,7 +759,6 @@ class ShushBabyController extends ChangeNotifier {
     }
 
     _sleepTimeRemaining = duration;
-    final baseVolume = _volume;
     const fadeSec = 300; // 5-minute smooth fade-out per PRD FR-3
 
     _sleepTickTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
@@ -718,8 +777,12 @@ class ShushBabyController extends ChangeNotifier {
       _sleepTimeRemaining = next;
 
       if (next.inSeconds <= fadeSec) {
-        final factor = next.inSeconds / fadeSec;
-        await _audioEngine.setVolume(volume: baseVolume * factor, fadeMs: 900);
+        // Fade relative to the *current* user volume, so manual changes stick.
+        final remainingFade = next.inSeconds.clamp(0, fadeSec);
+        final elapsedFade = duration.inSeconds < fadeSec ? fadeSec - duration.inSeconds : 0;
+        final factor = remainingFade / (fadeSec - elapsedFade);
+        _sleepFadeFactor = factor.clamp(0.0, 1.0);
+        await _audioEngine.setVolume(volume: _volume * _sleepFadeFactor, fadeMs: 900);
       }
       notifyListeners();
     });
@@ -735,11 +798,20 @@ class ShushBabyController extends ChangeNotifier {
     // Keep hardware backlight gently scaled while using software alpha dimming at the very bottom.
     final hwBrightness = _lightPreset == LightPreset.blackout
         ? 0.01
-        : (_brightness < 0.25 ? 0.01 + _brightness * 0.4 : _brightness);
+        : (_brightness < 0.25 ? 0.01 + _brightness * 0.96 : _brightness);
     await _deviceControl.setScreenBrightness(hwBrightness);
   }
 
+  Timer? _persistTimer;
+
+  /// Coalesces rapid gesture updates into a single write.
+  void _persistSoon() {
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 500), _persistDebounced);
+  }
+
   void _persistDebounced() {
+    _persistTimer?.cancel();
     unawaited(
       _storage.save({
         'lightPreset': _lightPreset.id,
@@ -770,6 +842,7 @@ class ShushBabyController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (_persistTimer?.isActive ?? false) _persistDebounced();
     _overlayTimer?.cancel();
     _hudTimer?.cancel();
     _feedTickTimer?.cancel();

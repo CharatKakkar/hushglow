@@ -71,7 +71,12 @@ class NativeDecibelMeterService implements DecibelMeterService {
           ),
         );
       }
-      final avg = (raw['averageDbA'] as num?)?.toDouble() ?? 42.0;
+      final avg = (raw['averageDbA'] as num?)?.toDouble();
+      if (avg == null) {
+        return const DecibelCheckResult(
+          errorMessage: 'No microphone audio was captured. Please try again.',
+        );
+      }
       final peak = (raw['peakDbA'] as num?)?.toDouble() ?? avg;
       return DecibelCheckResult(
         reading: DecibelReading(
