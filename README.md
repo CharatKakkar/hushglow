@@ -13,8 +13,8 @@
   - **Swipe up/down anywhere:** smooth perceptual brightness dimming (including OLED blackout).
   - **Swipe left/right anywhere:** volume adjustment with subtle haptic ticks.
   - **Double-tap anywhere:** toggle sound play/pause with a smooth 1.8s fade.
-  - **Single-tap anywhere:** show dim controls (auto-hides after 5 seconds).
-- **3 One-Tap Context Night Modes** *(long-press any mode to save custom defaults)*
+  - **Controls:** dim controls stay visible while unlocked; Lock hides them for a clean colour canvas.
+- **3 One-Tap Context Night Modes** *(long-press a mode, or use "Save these settings to a Night Mode" in the sound sheet, to save light, sound, volume, timer, dim/fade and vibration defaults; Undo available)*
   - **Feed:** Warm Amber at 15% + low Pink Noise + large ultra-dim elapsed feed timer (`MM:SS`, tap to reset).
   - **Diaper:** Deep Red at 45% + Soft Shush (auto-dims smoothly to 10% after 5 minutes).
   - **Sleep:** Fades display smoothly to OLED Blackout over 30s while Brown Noise plays continuously.

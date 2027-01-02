@@ -13,6 +13,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     companion object {
         private const val REQ_RECORD_AUDIO = 7010
+        private const val REQ_NOTIFICATIONS = 7011
     }
 
     private lateinit var micRecorder: ShushBabyMicRecorder
@@ -28,6 +29,12 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "com.shushbaby/audio").setMethodCallHandler { call, result ->
             when (call.method) {
                 "startSound", "switchSound" -> {
+                    // Android 13+: ask once, in context, so the playback notification is visible.
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+                    }
                     val intent = Intent(this, ShushBabyAudioService::class.java).apply {
                         action = ShushBabyAudioService.ACTION_START
                         putExtra(ShushBabyAudioService.EXTRA_SOUND_ID, call.argument<String>("soundId") ?: "brown_noise")
