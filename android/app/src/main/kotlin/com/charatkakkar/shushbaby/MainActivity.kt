@@ -45,6 +45,10 @@ class MainActivity : FlutterActivity() {
                         )
                         putExtra(ShushBabyAudioService.EXTRA_CUSTOM_PATH, call.argument<String>("customFilePath"))
                         putExtra(ShushBabyAudioService.EXTRA_BLEND_BROWN, call.argument<Boolean>("blendBrownNoise") ?: false)
+                        putExtra(ShushBabyAudioService.EXTRA_MIX_PRIMARY, call.argument<String>("mixPrimarySoundId"))
+                        putExtra(ShushBabyAudioService.EXTRA_MIX_SECONDARY, call.argument<String>("mixSecondarySoundId"))
+                        putExtra(ShushBabyAudioService.EXTRA_MIX_BALANCE, (call.argument<Double>("mixBalance") ?: 0.5).toFloat())
+                        putExtra(ShushBabyAudioService.EXTRA_SOUND_LABEL, call.argument<String>("soundLabel"))
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startForegroundService(intent)
@@ -86,6 +90,19 @@ class MainActivity : FlutterActivity() {
                         val info = micRecorder.stopShushRecording(slotId)
                         runOnUiThread { result.success(info) }
                     }.start()
+                }
+
+                "importAudioFile" -> {
+                    val sourcePath = call.argument<String>("sourcePath")
+                    val slotId = call.argument<String>("slotId")
+                    if (sourcePath.isNullOrEmpty() || slotId.isNullOrEmpty()) {
+                        result.success(null)
+                    } else {
+                        Thread {
+                            val info = micRecorder.importAudioFile(sourcePath, slotId)
+                            runOnUiThread { result.success(info) }
+                        }.start()
+                    }
                 }
 
                 "deleteShushRecording" -> {

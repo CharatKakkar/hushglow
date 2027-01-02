@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../models/custom_sound_mix.dart';
 import '../models/night_mode.dart';
 import '../state/shushbaby_controller.dart';
 import '../theme/shushbaby_theme.dart';
 import 'widgets/controls_overlay.dart';
+import 'widgets/custom_mix_sheet.dart';
 import 'widgets/decibel_check_sheet.dart';
 import 'widgets/feed_timer_display.dart';
 import 'widgets/gesture_hud.dart';
@@ -75,6 +77,16 @@ class _NightlightScreenState extends State<NightlightScreen>
         controller: widget.controller,
         onOpenShushRecorder: _openShushRecorder,
         onOpenSaveToMode: _openSaveToMode,
+        onOpenCustomMix: _openCustomMix,
+      ),
+    );
+  }
+
+  void _openCustomMix(CustomSoundMix? existing) {
+    _openSheet(
+      CustomMixSheet(
+        controller: widget.controller,
+        existingMix: existing,
       ),
     );
   }
@@ -117,11 +129,10 @@ class _NightlightScreenState extends State<NightlightScreen>
               // Primary zero-glare full-screen gesture canvas
               Semantics(
                 label:
-                    'ShushBaby nightlight canvas. Tap for controls, double tap to toggle sound, drag up or down for brightness, drag left or right for volume.',
+                    'ShushBaby nightlight canvas. Double tap to toggle sound, drag up or down for brightness, drag left or right for volume.',
                 child: GestureDetector(
                   key: const Key('nightlight_gesture_canvas'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: ctrl.handleSingleTap,
                   onDoubleTap: ctrl.togglePlayPause,
                   onVerticalDragUpdate: (details) {
                     final height = MediaQuery.sizeOf(context).height;
@@ -142,7 +153,10 @@ class _NightlightScreenState extends State<NightlightScreen>
 
               // Ultra-dim Feed Timer when Feed Night Mode is active
               if (ctrl.feedTimerVisible)
-                Center(
+                Align(
+                  // Sit in the empty space between the top buttons and the
+                  // light-preset pills so the always-visible controls never overlap it.
+                  alignment: const Alignment(0, -0.42),
                   child: FeedTimerDisplay(
                     elapsed: ctrl.feedElapsed,
                     onReset: ctrl.resetFeedTimer,
@@ -163,7 +177,7 @@ class _NightlightScreenState extends State<NightlightScreen>
                 ),
               ),
 
-              // Auto-hiding dim Controls Overlay
+              // Dim Controls Overlay (hidden only while locked)
               ControlsOverlay(
                 controller: ctrl,
                 onOpenSoundPicker: _openSoundPicker,

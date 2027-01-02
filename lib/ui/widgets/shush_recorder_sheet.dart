@@ -5,24 +5,32 @@ import '../../state/shushbaby_controller.dart';
 import '../../theme/shushbaby_theme.dart';
 
 /// On-device "Record Your Shush" bottom sheet (PRD FR-7).
-/// Supports up to 3 local slots with hold-to-record (3-10s), automatic
-/// silence trimming + equal-power crossfade looping, brown-noise blend toggle,
-/// and one-tap deletion.
+/// Supports the 3 quick slots plus unlimited custom named recording slots,
+/// hold-to-record (3-10s), automatic silence trimming + equal-power crossfade
+/// looping, brown-noise blend toggle, renaming, and one-tap deletion.
 class ShushRecorderSheet extends StatefulWidget {
   const ShushRecorderSheet({
     super.key,
     required this.controller,
+    this.initialSlotId,
   });
 
   final ShushBabyController controller;
+  final String? initialSlotId;
 
   @override
   State<ShushRecorderSheet> createState() => _ShushRecorderSheetState();
 }
 
 class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
-  String _selectedSlotId = 'custom_shush_0';
+  late String _selectedSlotId;
   String? _statusMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSlotId = widget.initialSlotId ?? 'custom_shush_0';
+  }
 
   Future<void> _beginRecord() async {
     setState(() => _statusMessage = 'Recording... hold for 3-10 seconds');
@@ -46,6 +54,92 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
     });
   }
 
+  Future<void> _promptNewSlot() async {
+    final textController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: ShushBabyColors.sheetSurface,
+        title: const Text(
+          'New Recording Slot',
+          style: TextStyle(color: ShushBabyColors.textPrimary, fontSize: 16),
+        ),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          style: const TextStyle(color: ShushBabyColors.textPrimary),
+          cursorColor: ShushBabyColors.primaryRed,
+          decoration: const InputDecoration(
+            hintText: 'e.g. Lullaby Hum, Grandma Shush',
+            hintStyle: TextStyle(color: ShushBabyColors.textMuted),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: ShushBabyColors.textSecondary),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(textController.text),
+            child: const Text(
+              'Add',
+              style: TextStyle(color: ShushBabyColors.primaryRed),
+            ),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (name == null || !mounted) return;
+    final slot = await widget.controller.addShushSlot(label: name);
+    setState(() {
+      _selectedSlotId = slot.slotId;
+      _statusMessage = 'Hold the mic button to record "${slot.label}".';
+    });
+  }
+
+  Future<void> _promptRenameSlot(String slotId, String currentLabel) async {
+    final textController = TextEditingController(text: currentLabel);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: ShushBabyColors.sheetSurface,
+        title: const Text(
+          'Rename Recording',
+          style: TextStyle(color: ShushBabyColors.textPrimary, fontSize: 16),
+        ),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          style: const TextStyle(color: ShushBabyColors.textPrimary),
+          cursorColor: ShushBabyColors.primaryRed,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: ShushBabyColors.textSecondary),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(textController.text),
+            child: const Text(
+              'Save',
+              style: TextStyle(color: ShushBabyColors.primaryRed),
+            ),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    await widget.controller.renameCustomSound(slotId, name);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -53,6 +147,9 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
       builder: (context, _) {
         final activeSlot = widget.controller.findShushSlot(_selectedSlotId) ??
             widget.controller.shushSlots.first;
+        if (activeSlot.slotId != _selectedSlotId) {
+          _selectedSlotId = activeSlot.slotId;
+        }
         final isRecording = widget.controller.isRecordingShush;
 
         return SafeArea(
@@ -74,13 +171,39 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Record Your Shush',
-                  style: TextStyle(
-                    color: ShushBabyColors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Record Your Shush',
+                        style: TextStyle(
+                          color: ShushBabyColors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: isRecording
+                          ? null
+                          : () => _promptRenameSlot(
+                                activeSlot.slotId,
+                                activeSlot.label,
+                              ),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: ShushBabyColors.textSecondary,
+                      ),
+                      label: const Text(
+                        'Rename',
+                        style: TextStyle(
+                          color: ShushBabyColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 const Text(
@@ -91,60 +214,98 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: widget.controller.shushSlots.map((slot) {
-                    final selected = slot.slotId == _selectedSlotId;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: GestureDetector(
-                          onTap: isRecording
-                              ? null
-                              : () => setState(() {
-                                    _selectedSlotId = slot.slotId;
-                                    _statusMessage = null;
-                                  }),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? ShushBabyColors.primaryRed.withValues(alpha: 0.28)
-                                  : ShushBabyColors.cardSurface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ...widget.controller.shushSlots.map((slot) {
+                        final selected = slot.slotId == activeSlot.slotId;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onTap: isRecording
+                                ? null
+                                : () => setState(() {
+                                      _selectedSlotId = slot.slotId;
+                                      _statusMessage = null;
+                                    }),
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 96),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
                                 color: selected
-                                    ? ShushBabyColors.primaryRed
-                                    : ShushBabyColors.cardBorder,
+                                    ? ShushBabyColors.primaryRed.withValues(alpha: 0.28)
+                                    : ShushBabyColors.cardSurface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected
+                                      ? ShushBabyColors.primaryRed
+                                      : ShushBabyColors.cardBorder,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    slot.label,
+                                    style: const TextStyle(
+                                      color: ShushBabyColors.textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    slot.hasRecording
+                                        ? '${slot.durationSeconds.toStringAsFixed(1)}s'
+                                        : 'Empty',
+                                    style: const TextStyle(
+                                      color: ShushBabyColors.textMuted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  slot.label,
-                                  style: const TextStyle(
-                                    color: ShushBabyColors.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          ),
+                        );
+                      }),
+                      GestureDetector(
+                        onTap: isRecording ? null : _promptNewSlot,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ShushBabyColors.cardSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: ShushBabyColors.primaryRed),
+                          ),
+                          child: const Column(
+                            children: [
+                              Icon(
+                                Icons.add_rounded,
+                                size: 18,
+                                color: ShushBabyColors.primaryRed,
+                              ),
+                              SizedBox(height: 1),
+                              Text(
+                                'New Slot',
+                                style: TextStyle(
+                                  color: ShushBabyColors.textPrimary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  slot.hasRecording
-                                      ? '${slot.durationSeconds.toStringAsFixed(1)}s'
-                                      : 'Empty',
-                                  style: const TextStyle(
-                                    color: ShushBabyColors.textMuted,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    );
-                  }).toList(),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 20),
                 Center(
@@ -282,6 +443,23 @@ class _ShushRecorderSheetState extends State<ShushRecorderSheet> {
                           ],
                         ),
                       ],
+                    ),
+                  ),
+                ] else if (!widget.controller.isDefaultShushSlot(activeSlot.slotId)) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => widget.controller
+                          .deleteShushRecording(activeSlot.slotId),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: ShushBabyColors.textSecondary,
+                      ),
+                      label: const Text(
+                        'Remove Empty Slot',
+                        style: TextStyle(color: ShushBabyColors.textSecondary),
+                      ),
                     ),
                   ),
                 ],

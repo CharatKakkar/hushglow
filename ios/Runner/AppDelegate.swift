@@ -26,7 +26,7 @@ import UIKit
 }
 
 /// Native iOS implementation for ShushBaby:
-/// - Real-time AVAudioEngine DSP (Brown, Pink, White, Soft Shush) + custom crossfaded Shush loop
+/// - Real-time AVAudioEngine DSP (18 built-in sounds + custom 2-sound mixes) + custom crossfaded loops
 /// - Lock-screen Now Playing controls & background playback
 /// - On-demand microphone Crib Decibel Check (in-memory only) & Record Your Shush capture
 /// - Hardware brightness, idle timer wake lock, and StoreKit 2 optional Tip Jar
@@ -70,12 +70,20 @@ final class ShushBabyNativeBridge {
       let fadeMs = (args["fadeMs"] as? Int) ?? 1800
       let customFilePath = args["customFilePath"] as? String
       let blendBrown = (args["blendBrownNoise"] as? Bool) ?? false
+      let mixPrimaryId = args["mixPrimarySoundId"] as? String
+      let mixSecondaryId = args["mixSecondarySoundId"] as? String
+      let mixBalance = Float((args["mixBalance"] as? Double) ?? 0.5)
+      let soundLabel = args["soundLabel"] as? String
       audioEngine.start(
         soundId: soundId,
         volume: volume,
         fadeMs: fadeMs,
         customFilePath: customFilePath,
-        blendBrown: blendBrown
+        blendBrown: blendBrown,
+        mixPrimaryId: mixPrimaryId,
+        mixSecondaryId: mixSecondaryId,
+        mixBalance: mixBalance,
+        soundLabel: soundLabel
       )
       result(nil)
 
@@ -96,12 +104,20 @@ final class ShushBabyNativeBridge {
       let crossfadeMs = (args["crossfadeMs"] as? Int) ?? 1500
       let customFilePath = args["customFilePath"] as? String
       let blendBrown = (args["blendBrownNoise"] as? Bool) ?? false
+      let mixPrimaryId = args["mixPrimarySoundId"] as? String
+      let mixSecondaryId = args["mixSecondarySoundId"] as? String
+      let mixBalance = Float((args["mixBalance"] as? Double) ?? 0.5)
+      let soundLabel = args["soundLabel"] as? String
       audioEngine.start(
         soundId: soundId,
         volume: volume,
         fadeMs: crossfadeMs,
         customFilePath: customFilePath,
-        blendBrown: blendBrown
+        blendBrown: blendBrown,
+        mixPrimaryId: mixPrimaryId,
+        mixSecondaryId: mixSecondaryId,
+        mixBalance: mixBalance,
+        soundLabel: soundLabel
       )
       result(nil)
 
@@ -114,6 +130,17 @@ final class ShushBabyNativeBridge {
     case "stopShushRecording":
       let slotId = args["slotId"] as? String ?? "custom_shush_0"
       audioEngine.stopShushRecording(slotId: slotId) { info in
+        DispatchQueue.main.async { result(info) }
+      }
+
+    case "importAudioFile":
+      guard let sourcePath = args["sourcePath"] as? String,
+            let slotId = args["slotId"] as? String else {
+        result(nil)
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let info = self?.audioEngine.importAudioFile(sourcePath: sourcePath, slotId: slotId)
         DispatchQueue.main.async { result(info) }
       }
 
@@ -235,6 +262,237 @@ final class ShushBabyNativeBridge {
   }
 }
 
+/// Independent real-time DSP voice supporting all 18 built-in sleep sounds.
+private struct SoundVoiceDSP {
+  let sampleRate: Float
+
+  private var b0: Float = 0, b1: Float = 0, b2: Float = 0, b3: Float = 0, b4: Float = 0, b5: Float = 0, b6: Float = 0
+  private var brownLast: Float = 0
+  private var lpA: Float = 0, lpB: Float = 0, lpC: Float = 0
+  private var hpPrevIn: Float = 0, hpPrevOut: Float = 0
+  private var phaseA: Float = 0, phaseB: Float = 0, phaseC: Float = 0
+  private var crackleEnv: Float = 0
+  private var sampleCounter: Int = 0
+
+  init(sampleRate: Double = 44100.0) {
+    self.sampleRate = Float(sampleRate)
+  }
+
+  private func whiteNoise() -> Float { Float.random(in: -1.0...1.0) }
+
+  private mutating func advancePhaseA(hz: Float) -> Float {
+    let twoPi = Float(2.0 * Double.pi)
+    phaseA += twoPi * hz / sampleRate
+    if phaseA >= twoPi { phaseA -= twoPi }
+    return phaseA
+  }
+
+  private mutating func advancePhaseB(hz: Float) -> Float {
+    let twoPi = Float(2.0 * Double.pi)
+    phaseB += twoPi * hz / sampleRate
+    if phaseB >= twoPi { phaseB -= twoPi }
+    return phaseB
+  }
+
+  private mutating func advancePhaseC(hz: Float) -> Float {
+    let twoPi = Float(2.0 * Double.pi)
+    phaseC += twoPi * hz / sampleRate
+    if phaseC >= twoPi { phaseC -= twoPi }
+    return phaseC
+  }
+
+  mutating func nextSample(soundId: String) -> Float {
+    switch soundId {
+    case "white_noise": return whiteNoise() * 0.26
+    case "pink_noise": return nextPink()
+    case "green_noise": return nextGreen()
+    case "soft_shush": return nextSoftShush()
+    case "ocean_waves": return nextOcean()
+    case "gentle_rain": return nextRain()
+    case "rain_thunder": return nextRainThunder()
+    case "fan_hum": return nextFan()
+    case "hair_dryer": return nextHairDryer()
+    case "soft_wind": return nextWind()
+    case "babbling_brook": return nextBrook()
+    case "campfire": return nextCampfire()
+    case "car_ride": return nextCarRide()
+    case "train_ride": return nextTrainRide()
+    case "washing_machine": return nextWashingMachine()
+    case "heartbeat": return nextHeartbeatBed()
+    case "womb": return nextWomb()
+    default: return nextBrown()
+    }
+  }
+
+  mutating func nextBrown() -> Float {
+    let white = whiteNoise()
+    brownLast = max(-1.0, min(1.0, brownLast * 0.988 + white * 0.045))
+    return brownLast * 0.82
+  }
+
+  private mutating func nextPink() -> Float {
+    let white = whiteNoise()
+    b0 = 0.99886 * b0 + white * 0.0555179
+    b1 = 0.99332 * b1 + white * 0.0750759
+    b2 = 0.96900 * b2 + white * 0.1538520
+    b3 = 0.86650 * b3 + white * 0.3104856
+    b4 = 0.55000 * b4 + white * 0.5329522
+    b5 = -0.7616 * b5 - white * 0.0168980
+    let pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362
+    b6 = white * 0.115926
+    return max(-0.98, min(0.98, pink * 0.048))
+  }
+
+  private mutating func nextGreen() -> Float {
+    let white = whiteNoise()
+    lpA += 0.14 * (white - lpA)
+    let hp = 0.965 * (hpPrevOut + lpA - hpPrevIn)
+    hpPrevIn = lpA
+    hpPrevOut = hp
+    return max(-0.98, min(0.98, hp * 1.15))
+  }
+
+  private mutating func nextSoftShush() -> Float {
+    let white = whiteNoise()
+    let hp = 0.92 * (hpPrevOut + white - hpPrevIn)
+    hpPrevIn = white
+    hpPrevOut = hp
+    lpA += 0.24 * (hp - lpA)
+    let wave = 0.5 - 0.5 * cos(advancePhaseA(hz: 0.45))
+    let env = 0.28 + 0.72 * pow(wave, 1.35)
+    return max(-0.98, min(0.98, lpA * env * 0.42))
+  }
+
+  private mutating func nextOcean() -> Float {
+    lpA += 0.06 * (whiteNoise() - lpA)
+    let wave = 0.5 - 0.5 * cos(advancePhaseA(hz: 0.11))
+    let env = 0.35 + 0.65 * pow(wave, 1.5)
+    return max(-0.98, min(0.98, lpA * env * 2.6))
+  }
+
+  private mutating func nextRain() -> Float {
+    let white = whiteNoise()
+    lpA += 0.03 * (white - lpA)
+    return max(-0.98, min(0.98, (white - lpA) * 0.28))
+  }
+
+  private mutating func nextRainThunder() -> Float {
+    let white = whiteNoise()
+    lpA += 0.04 * (white - lpA)
+    let rain = (white - lpA) * 0.22
+    brownLast = max(-1.0, min(1.0, brownLast * 0.992 + white * 0.035))
+    lpB += 0.015 * (brownLast - lpB)
+    let s = sin(advancePhaseA(hz: 1.0 / 16.0))
+    let swell: Float = s > 0 ? pow(s, 10.0) : 0.0
+    let thunder = lpB * swell * 2.2
+    return max(-0.98, min(0.98, rain + thunder))
+  }
+
+  private mutating func nextFan() -> Float {
+    lpA += 0.12 * (whiteNoise() - lpA)
+    let hum = sin(advancePhaseA(hz: 120.0)) * 0.03
+    return max(-0.98, min(0.98, lpA * 1.6 + hum))
+  }
+
+  private mutating func nextHairDryer() -> Float {
+    lpA += 0.35 * (whiteNoise() - lpA)
+    return max(-0.98, min(0.98, lpA * 0.38 * 1.7))
+  }
+
+  private mutating func nextWind() -> Float {
+    lpA += 0.03 * (whiteNoise() - lpA)
+    let slow = 0.5 - 0.5 * cos(advancePhaseA(hz: 0.07))
+    let gust = 0.5 - 0.5 * cos(advancePhaseB(hz: 0.19))
+    let env = 0.4 + 0.3 * slow + 0.3 * gust
+    return max(-0.98, min(0.98, lpA * env * 4.5))
+  }
+
+  private mutating func nextBrook() -> Float {
+    let white = whiteNoise()
+    lpA += 0.16 * (white - lpA)
+    lpB += 0.025 * (white - lpB)
+    lpC += 0.38 * (white - lpC)
+    let flowMod = 0.78 + 0.22 * sin(advancePhaseA(hz: 0.23))
+    let rippleMod = 0.45 + 0.55 * (0.5 - 0.5 * cos(advancePhaseB(hz: 0.85)))
+    let flow = (lpA - lpB) * flowMod * 0.85
+    let trickle = (lpC - lpA) * rippleMod * 0.45
+    return max(-0.98, min(0.98, flow + trickle))
+  }
+
+  private mutating func nextCampfire() -> Float {
+    let white = whiteNoise()
+    brownLast = max(-1.0, min(1.0, brownLast * 0.989 + white * 0.042))
+    lpA += 0.05 * (brownLast - lpA)
+    lpB += 0.22 * (white - lpB)
+    crackleEnv *= 0.996
+    if Float.random(in: 0.0...1.0) < 0.00045 {
+      crackleEnv = 0.18 + Float.random(in: 0.0...0.38)
+    }
+    let crackle = (white - lpB) * crackleEnv * 0.42
+    return max(-0.98, min(0.98, lpA * 1.15 + crackle))
+  }
+
+  private mutating func nextCarRide() -> Float {
+    let white = whiteNoise()
+    brownLast = max(-1.0, min(1.0, brownLast * 0.990 + white * 0.040))
+    lpA += 0.07 * (brownLast - lpA)
+    lpB += 0.22 * (white - lpB)
+    let sway = 0.92 + 0.08 * sin(advancePhaseC(hz: 0.35))
+    let hum = sin(advancePhaseA(hz: 62.0)) * 0.025 + sin(advancePhaseB(hz: 124.0)) * 0.012
+    return max(-0.98, min(0.98, (lpA * 1.05 + lpB * 0.28) * sway + hum))
+  }
+
+  private mutating func nextTrainRide() -> Float {
+    let white = whiteNoise()
+    brownLast = max(-1.0, min(1.0, brownLast * 0.989 + white * 0.042))
+    lpA += 0.06 * (brownLast - lpA)
+    lpB += 0.18 * (white - lpB)
+
+    let cycle = Int(1.15 * sampleRate)
+    let t = Float(sampleCounter % cycle) / sampleRate
+    sampleCounter += 1
+    func railThump(_ dt: Float) -> Float {
+      if dt < 0 { return 0 }
+      return exp(-dt * 28.0) * sin(2.0 * Float.pi * 72.0 * dt)
+    }
+    let pulse = (railThump(t) + 0.72 * railThump(t - 0.19)) * 0.24
+    return max(-0.98, min(0.98, lpA * 0.95 + lpB * 0.20 + pulse))
+  }
+
+  private mutating func nextWashingMachine() -> Float {
+    let white = whiteNoise()
+    brownLast = max(-1.0, min(1.0, brownLast * 0.988 + white * 0.045))
+    lpA += 0.20 * (white - lpA)
+    lpB += 0.02 * (lpA - lpB)
+    let wave = 0.5 - 0.5 * cos(advancePhaseA(hz: 0.55))
+    let env = 0.42 + 0.58 * pow(wave, 1.4)
+    let swish = (lpA - lpB) * env * 1.05
+    let motor = sin(advancePhaseB(hz: 96.0)) * 0.03 + brownLast * 0.22
+    return max(-0.98, min(0.98, swish + motor))
+  }
+
+  private mutating func nextHeartbeat() -> Float {
+    let cycle = Int(0.8 * sampleRate)
+    let t = Float(sampleCounter % cycle) / sampleRate
+    sampleCounter += 1
+    func thump(_ dt: Float, _ freq: Float) -> Float {
+      if dt < 0 { return 0 }
+      return exp(-dt * 26.0) * sin(2.0 * Float.pi * freq * dt)
+    }
+    return (thump(t, 55) + 0.7 * thump(t - 0.28, 48)) * 0.7
+  }
+
+  private mutating func nextHeartbeatBed() -> Float {
+    lpA += 0.02 * (whiteNoise() - lpA)
+    return max(-0.98, min(0.98, nextHeartbeat() + lpA * 0.8))
+  }
+
+  private mutating func nextWomb() -> Float {
+    lpA += 0.08 * (nextBrown() - lpA)
+    return max(-0.98, min(0.98, lpA * 1.4 + nextHeartbeat() * 0.5))
+  }
+}
+
 /// Real-time lock-free audio synthesizer and on-device shush/decibel processor.
 final class ShushBabyAudioEngine {
   private let engine = AVAudioEngine()
@@ -244,17 +502,18 @@ final class ShushBabyAudioEngine {
 
   // DSP state
   private var activeSoundId: String = "brown_noise"
+  private var activeSoundLabel: String?
   private var blendBrown: Bool = false
+  private var mixPrimaryId: String = "brown_noise"
+  private var mixSecondaryId: String = "gentle_rain"
+  private var mixBalance: Float = 0.5
   private var currentGain: Float = 0.0
   private var targetGain: Float = 0.0
   private var gainStepPerSample: Float = 0.0001
   private var isPlaying: Bool = false
 
-  // Filter states
-  private var b0: Float = 0, b1: Float = 0, b2: Float = 0, b3: Float = 0, b4: Float = 0, b5: Float = 0, b6: Float = 0
-  private var brownLast: Float = 0
-  private var shushLp: Float = 0, shushHpIn: Float = 0, shushHpOut: Float = 0
-  private var shushPhase: Float = 0
+  private var primaryVoice = SoundVoiceDSP(sampleRate: 44100.0)
+  private var secondaryVoice = SoundVoiceDSP(sampleRate: 44100.0)
 
   // Custom Shush PCM loop buffer
   private var customShushBuffer: [Float] = []
@@ -296,15 +555,34 @@ final class ShushBabyAudioEngine {
     }
   }
 
-  private func updateNowPlaying(soundId: String, playing: Bool) {
-    let title: String
+  private func defaultTitle(for soundId: String) -> String {
     switch soundId {
-    case "pink_noise": title = "Pink Noise"
-    case "white_noise": title = "White Noise"
-    case "soft_shush": title = "Soft Shush"
-    case let id where id.hasPrefix("custom_shush_"): title = "My Shush"
-    default: title = "Brown Noise"
+    case "pink_noise": return "Pink Noise"
+    case "white_noise": return "White Noise"
+    case "green_noise": return "Green Noise"
+    case "soft_shush": return "Soft Shush"
+    case "ocean_waves": return "Ocean Waves"
+    case "gentle_rain": return "Gentle Rain"
+    case "rain_thunder": return "Rain & Thunder"
+    case "fan_hum": return "Fan"
+    case "hair_dryer": return "Hair Dryer"
+    case "soft_wind": return "Soft Wind"
+    case "babbling_brook": return "Babbling Brook"
+    case "campfire": return "Crackling Fire"
+    case "car_ride": return "Car Ride"
+    case "train_ride": return "Train Ride"
+    case "washing_machine": return "Washing Machine"
+    case "heartbeat": return "Heartbeat"
+    case "womb": return "Womb"
+    case let id where id.hasPrefix("custom_mix_"): return "Custom Mix"
+    case let id where id.hasPrefix("custom_shush_"): return "My Sound"
+    default: return "Brown Noise"
     }
+  }
+
+  private func updateNowPlaying(soundId: String, label: String?, playing: Bool) {
+    let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let title = trimmed.isEmpty ? defaultTitle(for: soundId) : trimmed
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [
       MPMediaItemPropertyTitle: title,
       MPMediaItemPropertyArtist: "ShushBaby",
@@ -312,7 +590,17 @@ final class ShushBabyAudioEngine {
     ]
   }
 
-  func start(soundId: String, volume: Float, fadeMs: Int, customFilePath: String?, blendBrown: Bool) {
+  func start(
+    soundId: String,
+    volume: Float,
+    fadeMs: Int,
+    customFilePath: String?,
+    blendBrown: Bool,
+    mixPrimaryId: String? = nil,
+    mixSecondaryId: String? = nil,
+    mixBalance: Float = 0.5,
+    soundLabel: String? = nil
+  ) {
     configureAudioSession(forRecording: false)
     if let path = customFilePath, soundId.hasPrefix("custom_shush_") {
       loadCustomShushWav(path: path)
@@ -320,7 +608,11 @@ final class ShushBabyAudioEngine {
 
     stateLock.lock()
     self.activeSoundId = soundId
+    self.activeSoundLabel = soundLabel
     self.blendBrown = blendBrown
+    if let p = mixPrimaryId { self.mixPrimaryId = p }
+    if let s = mixSecondaryId { self.mixSecondaryId = s }
+    self.mixBalance = max(0.0, min(1.0, mixBalance))
     self.targetGain = max(0.0, min(1.0, volume))
     let samples = max(1.0, sampleRate * Double(max(50, fadeMs)) / 1000.0)
     self.gainStepPerSample = abs(self.targetGain - self.currentGain) / Float(samples)
@@ -328,7 +620,7 @@ final class ShushBabyAudioEngine {
     stateLock.unlock()
 
     ensureEngineRunning()
-    updateNowPlaying(soundId: soundId, playing: true)
+    updateNowPlaying(soundId: soundId, label: soundLabel, playing: true)
   }
 
   func stop(fadeMs: Int) {
@@ -338,9 +630,10 @@ final class ShushBabyAudioEngine {
     self.gainStepPerSample = max(0.00001, self.currentGain / Float(samples))
     self.isPlaying = false
     let soundId = self.activeSoundId
+    let label = self.activeSoundLabel
     stateLock.unlock()
 
-    updateNowPlaying(soundId: soundId, playing: false)
+    updateNowPlaying(soundId: soundId, label: label, playing: false)
   }
 
   func setTargetVolume(_ volume: Float, fadeMs: Int) {
@@ -377,12 +670,17 @@ final class ShushBabyAudioEngine {
     stateLock.lock()
     let sound = activeSoundId
     let blend = blendBrown
+    let pId = mixPrimaryId
+    let sId = mixSecondaryId
+    let bal = mixBalance
     let tgt = targetGain
     let step = gainStepPerSample
     var gain = currentGain
     stateLock.unlock()
 
-    let phaseInc = Float(2.0 * Double.pi * 0.45 / sampleRate)
+    let angle = bal * (Float.pi / 2.0)
+    let w1 = cos(angle)
+    let w2 = sin(angle)
 
     for i in 0..<count {
       if gain < tgt {
@@ -401,16 +699,14 @@ final class ShushBabyAudioEngine {
         sample = customShushBuffer[customShushIndex]
         customShushIndex = (customShushIndex + 1) % customShushBuffer.count
         if blend {
-          sample = (sample * 0.82) + (nextBrown() * 0.25)
+          sample = (sample * 0.82) + (secondaryVoice.nextBrown() * 0.25)
         }
-      } else if sound == "white_noise" {
-        sample = Float.random(in: -1.0...1.0) * 0.26
-      } else if sound == "pink_noise" {
-        sample = nextPink()
-      } else if sound == "soft_shush" {
-        sample = nextSoftShush(phaseInc: phaseInc)
+      } else if sound.hasPrefix("custom_mix_") {
+        let s1 = primaryVoice.nextSample(soundId: pId)
+        let s2 = secondaryVoice.nextSample(soundId: sId)
+        sample = max(-0.98, min(0.98, s1 * w1 + s2 * w2))
       } else {
-        sample = nextBrown()
+        sample = primaryVoice.nextSample(soundId: sound)
       }
 
       buffer[i] = max(-0.98, min(0.98, sample * gain))
@@ -421,36 +717,65 @@ final class ShushBabyAudioEngine {
     stateLock.unlock()
   }
 
-  private func nextBrown() -> Float {
-    let white = Float.random(in: -1.0...1.0)
-    brownLast = max(-1.0, min(1.0, brownLast * 0.988 + white * 0.045))
-    return brownLast * 0.82
+  private func linearResample(_ samples: [Float], from srcRate: Double, to dstRate: Double) -> [Float] {
+    guard !samples.isEmpty, abs(srcRate - dstRate) > 1.0 else { return samples }
+    let outCount = Int(Double(samples.count) * dstRate / srcRate)
+    guard outCount > 0 else { return [] }
+    var resampled = [Float](repeating: 0, count: outCount)
+    for i in 0..<outCount {
+      let pos = Double(i) * srcRate / dstRate
+      let i0 = min(samples.count - 1, Int(pos))
+      let i1 = min(samples.count - 1, i0 + 1)
+      let frac = Float(pos - Double(i0))
+      resampled[i] = samples[i0] * (1 - frac) + samples[i1] * frac
+    }
+    return resampled
   }
 
-  private func nextPink() -> Float {
-    let white = Float.random(in: -1.0...1.0)
-    b0 = 0.99886 * b0 + white * 0.0555179
-    b1 = 0.99332 * b1 + white * 0.0750759
-    b2 = 0.96900 * b2 + white * 0.1538520
-    b3 = 0.86650 * b3 + white * 0.3104856
-    b4 = 0.55000 * b4 + white * 0.5329522
-    b5 = -0.7616 * b5 - white * 0.0168980
-    let pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362
-    b6 = white * 0.115926
-    return max(-0.98, min(0.98, pink * 0.048))
-  }
+  // MARK: - Import any audio file as a custom looping sound
 
-  private func nextSoftShush(phaseInc: Float) -> Float {
-    let white = Float.random(in: -1.0...1.0)
-    let hp = 0.92 * (shushHpOut + white - shushHpIn)
-    shushHpIn = white
-    shushHpOut = hp
-    shushLp = shushLp + 0.24 * (hp - shushLp)
-    let wave = 0.5 - 0.5 * cos(shushPhase)
-    let env = 0.28 + 0.72 * pow(wave, 1.35)
-    shushPhase += phaseInc
-    if shushPhase >= Float(2.0 * Double.pi) { shushPhase -= Float(2.0 * Double.pi) }
-    return max(-0.98, min(0.98, shushLp * env * 0.42))
+  /// Decodes a user-picked audio file (mp3/m4a/wav/aac/flac/...), downmixes to mono 44.1 kHz,
+  /// trims/crossfades it into a seamless loop, and stores it on-device as a WAV.
+  func importAudioFile(sourcePath: String, slotId: String) -> [String: Any]? {
+    let url = URL(fileURLWithPath: sourcePath)
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { url.stopAccessingSecurityScopedResource() }
+    }
+    guard let file = try? AVAudioFile(forReading: url) else { return nil }
+    let inFormat = file.processingFormat
+    let maxFrames = AVAudioFrameCount(min(Int64(file.length), Int64(inFormat.sampleRate * 600)))
+    guard maxFrames > 0,
+          let buffer = AVAudioPCMBuffer(pcmFormat: inFormat, frameCapacity: maxFrames) else { return nil }
+    do { try file.read(into: buffer, frameCount: maxFrames) } catch { return nil }
+    guard let channels = buffer.floatChannelData else { return nil }
+
+    let frames = Int(buffer.frameLength)
+    let channelCount = Int(inFormat.channelCount)
+    var mono = [Float](repeating: 0, count: frames)
+    for c in 0..<channelCount {
+      let ch = channels[c]
+      for i in 0..<frames { mono[i] += ch[i] / Float(channelCount) }
+    }
+
+    let resampled = linearResample(mono, from: inFormat.sampleRate, to: sampleRate)
+    guard resampled.count > Int(sampleRate) else { return nil }
+
+    let processed = processShushLoop(samples: resampled, sampleRate: sampleRate)
+    guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let outUrl = dir.appendingPathComponent("\(slotId).wav")
+    try? FileManager.default.removeItem(at: outUrl)
+
+    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+          let outBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(processed.count)),
+          let outFile = try? AVAudioFile(forWriting: outUrl, settings: format.settings) else { return nil }
+    outBuffer.frameLength = AVAudioFrameCount(processed.count)
+    if let dst = outBuffer.floatChannelData?[0] {
+      for i in 0..<processed.count { dst[i] = processed[i] }
+    }
+    do { try outFile.write(from: outBuffer) } catch { return nil }
+    return ["filePath": outUrl.path, "durationSeconds": Double(processed.count) / sampleRate]
   }
 
   private func loadCustomShushWav(path: String) {
@@ -462,7 +787,8 @@ final class ShushBabyAudioEngine {
     do {
       try file.read(into: pcmBuffer)
       if let data = pcmBuffer.floatChannelData?[0] {
-        let arr = Array(UnsafeBufferPointer(start: data, count: Int(pcmBuffer.frameLength)))
+        let raw = Array(UnsafeBufferPointer(start: data, count: Int(pcmBuffer.frameLength)))
+        let arr = linearResample(raw, from: file.fileFormat.sampleRate, to: sampleRate)
         stateLock.lock()
         customShushBuffer = arr
         customShushIndex = 0
@@ -581,15 +907,17 @@ final class ShushBabyAudioEngine {
       return
     }
 
-    let processed = processShushLoop(samples: raw, sampleRate: captureRate)
+    let resampled = linearResample(raw, from: captureRate, to: sampleRate)
+    let processed = processShushLoop(samples: resampled, sampleRate: sampleRate)
     guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
       completion(nil)
       return
     }
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let outUrl = dir.appendingPathComponent("\(slotId).wav")
+    try? FileManager.default.removeItem(at: outUrl)
 
-    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: captureRate, channels: 1, interleaved: false),
+    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
           let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(processed.count)),
           let file = try? AVAudioFile(forWriting: outUrl, settings: format.settings) else {
       completion(nil)
@@ -602,7 +930,7 @@ final class ShushBabyAudioEngine {
     }
     try? file.write(from: pcmBuffer)
 
-    let durationSec = Double(processed.count) / captureRate
+    let durationSec = Double(processed.count) / sampleRate
     completion([
       "filePath": outUrl.path,
       "durationSeconds": durationSec,

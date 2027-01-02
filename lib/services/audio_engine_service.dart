@@ -22,6 +22,10 @@ abstract class AudioEngineService {
     int fadeMs = 1800,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   });
 
   Future<void> stopSound({int fadeMs = 1800});
@@ -34,6 +38,10 @@ abstract class AudioEngineService {
     int crossfadeMs = 1500,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   });
 
   Future<bool> startShushRecording({required String slotId});
@@ -43,6 +51,12 @@ abstract class AudioEngineService {
   Future<void> deleteShushRecording({
     required String slotId,
     String? filePath,
+  });
+
+  /// Decodes a user-picked audio file into an on-device seamless loop.
+  Future<RecordedShushResult?> importAudioFile({
+    required String sourcePath,
+    required String slotId,
   });
 }
 
@@ -61,6 +75,10 @@ class NativeAudioEngineService implements AudioEngineService {
     int fadeMs = 1800,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   }) async {
     try {
       await _channel.invokeMethod<void>('startSound', {
@@ -69,6 +87,10 @@ class NativeAudioEngineService implements AudioEngineService {
         'fadeMs': fadeMs,
         'customFilePath': customFilePath,
         'blendBrownNoise': blendBrownNoise,
+        'mixPrimarySoundId': mixPrimarySoundId,
+        'mixSecondarySoundId': mixSecondarySoundId,
+        'mixBalance': mixBalance.clamp(0.0, 1.0),
+        'soundLabel': soundLabel,
       });
     } on MissingPluginException {
       // Safe no-op in widget tests or unsupported platforms.
@@ -103,6 +125,10 @@ class NativeAudioEngineService implements AudioEngineService {
     int crossfadeMs = 1500,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   }) async {
     try {
       await _channel.invokeMethod<void>('switchSound', {
@@ -111,6 +137,10 @@ class NativeAudioEngineService implements AudioEngineService {
         'crossfadeMs': crossfadeMs,
         'customFilePath': customFilePath,
         'blendBrownNoise': blendBrownNoise,
+        'mixPrimarySoundId': mixPrimarySoundId,
+        'mixSecondarySoundId': mixSecondarySoundId,
+        'mixBalance': mixBalance.clamp(0.0, 1.0),
+        'soundLabel': soundLabel,
       });
     } on MissingPluginException {
       // Safe no-op.
@@ -143,6 +173,26 @@ class NativeAudioEngineService implements AudioEngineService {
       return RecordedShushResult(
         filePath: raw['filePath'] as String,
         durationSeconds: (raw['durationSeconds'] as num?)?.toDouble() ?? 3.0,
+      );
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<RecordedShushResult?> importAudioFile({
+    required String sourcePath,
+    required String slotId,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'importAudioFile',
+        {'sourcePath': sourcePath, 'slotId': slotId},
+      );
+      if (raw == null || raw['filePath'] == null) return null;
+      return RecordedShushResult(
+        filePath: raw['filePath'] as String,
+        durationSeconds: (raw['durationSeconds'] as num?)?.toDouble() ?? 0.0,
       );
     } on MissingPluginException {
       return null;

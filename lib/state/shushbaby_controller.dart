@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/custom_sound_mix.dart';
 import '../models/decibel_reading.dart';
 import '../models/light_preset.dart';
 import '../models/night_mode.dart';
@@ -54,7 +55,7 @@ class ShushBabyController extends ChangeNotifier {
   Duration? _sleepTimeRemaining;
 
   // Safe Volume Cap (PRD FR-4)
-  bool _safeVolumeCapEnabled = false;
+  bool _safeVolumeCapEnabled = true;
   double _safeVolumeCap = 0.65;
   DecibelReading? _lastDecibelReading;
   bool _isCheckingDecibels = false;
@@ -66,9 +67,15 @@ class ShushBabyController extends ChangeNotifier {
   bool _feedTimerVisible = false;
   Duration _feedElapsed = Duration.zero;
   bool _isFadingToBlackout = false;
+  // True once a mode's automatic dim/fade changed light; not a user edit.
+  bool _lightAutoAdjusted = false;
 
   // Custom Shush slots (PRD FR-7)
   List<ShushRecordingSlot> _shushSlots;
+  // Sounds the parent imported from audio files (unlimited, on-device only).
+  List<ShushRecordingSlot> _importedSounds = [];
+  // User-created custom blends of two built-in synthesized sounds.
+  List<CustomSoundMix> _customMixes = [];
   String? _recordingSlotId;
   int _recordingElapsedSeconds = 0;
   String? _recordingError;
@@ -118,7 +125,23 @@ class ShushBabyController extends ChangeNotifier {
   Duration get feedElapsed => _feedElapsed;
   bool get isFadingToBlackout => _isFadingToBlackout;
 
+  /// True when the active mode's saved defaults differ from current settings.
+  bool get activeModeHasUnsavedChanges {
+    final mode = _activeMode;
+    if (mode == null) return false;
+    final saved = _nightModes[mode]!;
+    bool differs(double a, double b) => (a - b).abs() > 0.005;
+    if (differs(_volume, saved.volume.clamp(0.0, effectiveMaxVolume))) return true;
+    if (_selectedSound.id != saved.sound.id) return true;
+    if (_sleepTimer != saved.sleepTimer) return true;
+    if (_lightAutoAdjusted || _isFadingToBlackout) return false;
+    return differs(_brightness, saved.brightness) ||
+        _lightPreset != saved.lightPreset;
+  }
+
   List<ShushRecordingSlot> get shushSlots => List.unmodifiable(_shushSlots);
+  List<ShushRecordingSlot> get importedSounds => List.unmodifiable(_importedSounds);
+  List<CustomSoundMix> get customMixes => List.unmodifiable(_customMixes);
   String? get recordingSlotId => _recordingSlotId;
   bool get isRecordingShush => _recordingSlotId != null;
   int get recordingElapsedSeconds => _recordingElapsedSeconds;
@@ -137,15 +160,31 @@ class ShushBabyController extends ChangeNotifier {
       final slot = findShushSlot(_selectedSound.customSlotId!);
       return slot?.label ?? 'My Shush';
     }
+    if (_selectedSound.isCustomMix) {
+      final mix = findCustomMix(_selectedSound.customMixId!);
+      return mix?.label ?? 'Custom Mix';
+    }
     return _selectedSound.builtIn!.label;
   }
 
   ShushRecordingSlot? findShushSlot(String slotId) {
-    for (final slot in _shushSlots) {
+    for (final slot in [..._shushSlots, ..._importedSounds]) {
       if (slot.slotId == slotId) return slot;
     }
     return null;
   }
+
+  CustomSoundMix? findCustomMix(String mixId) {
+    for (final mix in _customMixes) {
+      if (mix.id == mixId) return mix;
+    }
+    return null;
+  }
+
+  bool isDefaultShushSlot(String slotId) =>
+      slotId == 'custom_shush_0' ||
+      slotId == 'custom_shush_1' ||
+      slotId == 'custom_shush_2';
 
   Future<void> initialize() async {
     final data = await _storage.load();
@@ -155,7 +194,7 @@ class ShushBabyController extends ChangeNotifier {
       _selectedSound = SoundSelection.fromId(data['selectedSound'] as String?);
       _volume = ((data['volume'] as num?)?.toDouble() ?? 0.40).clamp(0.0, 1.0);
       _sleepTimer = SleepTimerPreset.fromId(data['sleepTimer'] as String?);
-      _safeVolumeCapEnabled = (data['safeVolumeCapEnabled'] as bool?) ?? false;
+      _safeVolumeCapEnabled = (data['safeVolumeCapEnabled'] as bool?) ?? true;
       _safeVolumeCap = ((data['safeVolumeCap'] as num?)?.toDouble() ?? 0.65).clamp(0.10, 1.0);
       _keepScreenAwake = (data['keepScreenAwake'] as bool?) ?? true;
       _restoreBrightnessOnExit = (data['restoreBrightnessOnExit'] as bool?) ?? true;
@@ -171,10 +210,34 @@ class ShushBabyController extends ChangeNotifier {
         }
       }
 
+      final savedImports = data['importedSounds'];
+      if (savedImports is List) {
+        _importedSounds = [
+          for (final item in savedImports)
+            if (item is Map<String, dynamic>)
+              ShushRecordingSlot.fromJson(
+                item,
+                const ShushRecordingSlot(
+                  slotId: 'custom_shush_import_0',
+                  label: 'Imported sound',
+                  hasRecording: false,
+                ),
+              ),
+        ].where((s) => s.hasRecording && s.filePath != null).toList();
+      }
+
+      final savedMixes = data['customMixes'];
+      if (savedMixes is List) {
+        _customMixes = [
+          for (final item in savedMixes)
+            if (item is Map<String, dynamic>) ?CustomSoundMix.tryFromJson(item),
+        ];
+      }
+
       final savedSlots = data['shushSlots'];
       if (savedSlots is List) {
         final defaults = ShushRecordingSlot.defaultSlots();
-        _shushSlots = List.generate(defaults.length, (i) {
+        final loadedDefaults = List.generate(defaults.length, (i) {
           if (i < savedSlots.length && savedSlots[i] is Map<String, dynamic>) {
             return ShushRecordingSlot.fromJson(
               savedSlots[i] as Map<String, dynamic>,
@@ -183,6 +246,22 @@ class ShushBabyController extends ChangeNotifier {
           }
           return defaults[i];
         });
+        final extras = <ShushRecordingSlot>[];
+        for (var i = defaults.length; i < savedSlots.length; i++) {
+          final item = savedSlots[i];
+          if (item is Map<String, dynamic>) {
+            final slot = ShushRecordingSlot.fromJson(
+              item,
+              ShushRecordingSlot(
+                slotId: 'custom_shush_rec_$i',
+                label: 'Custom Recording',
+                hasRecording: false,
+              ),
+            );
+            extras.add(slot);
+          }
+        }
+        _shushSlots = [...loadedDefaults, ...extras];
       }
     }
 
@@ -283,6 +362,10 @@ class ShushBabyController extends ChangeNotifier {
   Future<void> startAudio({int fadeMs = 1800}) async {
     String? customPath;
     var blendBrown = false;
+    String? mixPrimaryId;
+    String? mixSecondaryId;
+    var mixBalance = 0.5;
+
     if (_selectedSound.isCustomShush) {
       final slot = findShushSlot(_selectedSound.customSlotId!);
       if (slot == null || !slot.hasRecording || slot.filePath == null) {
@@ -290,6 +373,15 @@ class ShushBabyController extends ChangeNotifier {
       } else {
         customPath = slot.filePath;
         blendBrown = slot.blendWithBrownNoise;
+      }
+    } else if (_selectedSound.isCustomMix) {
+      final mix = findCustomMix(_selectedSound.customMixId!);
+      if (mix == null) {
+        _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
+      } else {
+        mixPrimaryId = mix.primarySound.id;
+        mixSecondaryId = mix.secondarySound.id;
+        mixBalance = mix.balance;
       }
     }
 
@@ -300,6 +392,10 @@ class ShushBabyController extends ChangeNotifier {
       fadeMs: fadeMs,
       customFilePath: customPath,
       blendBrownNoise: blendBrown,
+      mixPrimarySoundId: mixPrimaryId,
+      mixSecondarySoundId: mixSecondaryId,
+      mixBalance: mixBalance,
+      soundLabel: activeSoundLabel,
     );
     _scheduleSleepTimer();
     _showHud(GestureHudKind.soundStatus, 'Playing $activeSoundLabel', null);
@@ -321,18 +417,26 @@ class ShushBabyController extends ChangeNotifier {
     if (sound.isCustomShush) {
       final slot = findShushSlot(sound.customSlotId!);
       if (slot == null || !slot.hasRecording) return;
+    } else if (sound.isCustomMix) {
+      final mix = findCustomMix(sound.customMixId!);
+      if (mix == null) return;
     }
     _selectedSound = sound;
-    await _haptic(confirm: false);
+    unawaited(_haptic(confirm: false));
 
     if (_isPlaying) {
       final slot = sound.isCustomShush ? findShushSlot(sound.customSlotId!) : null;
+      final mix = sound.isCustomMix ? findCustomMix(sound.customMixId!) : null;
       await _audioEngine.switchSound(
         sound: sound,
         volume: _volume,
         crossfadeMs: 1500,
         customFilePath: slot?.filePath,
         blendBrownNoise: slot?.blendWithBrownNoise ?? false,
+        mixPrimarySoundId: mix?.primarySound.id,
+        mixSecondarySoundId: mix?.secondarySound.id,
+        mixBalance: mix?.balance ?? 0.5,
+        soundLabel: activeSoundLabel,
       );
     } else {
       await startAudio();
@@ -382,6 +486,7 @@ class ShushBabyController extends ChangeNotifier {
         Duration(seconds: config.autoDimAfterSeconds ?? NightModeConfig.defaultAutoDimSeconds),
         () async {
           _brightness = config.autoDimTargetBrightness ?? NightModeConfig.defaultAutoDimBrightness;
+          _lightAutoAdjusted = true;
           await _syncHardwareBrightness();
           notifyListeners();
         },
@@ -399,6 +504,9 @@ class ShushBabyController extends ChangeNotifier {
     if (_isPlaying) {
       String? path;
       var blend = false;
+      String? mixPrimaryId;
+      String? mixSecondaryId;
+      var mixBalance = 0.5;
       if (_selectedSound.isCustomShush) {
         final slot = findShushSlot(_selectedSound.customSlotId!);
         if (slot == null || !slot.hasRecording || slot.filePath == null) {
@@ -407,6 +515,15 @@ class ShushBabyController extends ChangeNotifier {
           path = slot.filePath;
           blend = slot.blendWithBrownNoise;
         }
+      } else if (_selectedSound.isCustomMix) {
+        final mix = findCustomMix(_selectedSound.customMixId!);
+        if (mix == null) {
+          _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
+        } else {
+          mixPrimaryId = mix.primarySound.id;
+          mixSecondaryId = mix.secondarySound.id;
+          mixBalance = mix.balance;
+        }
       }
       await _audioEngine.switchSound(
         sound: _selectedSound,
@@ -414,6 +531,10 @@ class ShushBabyController extends ChangeNotifier {
         crossfadeMs: 1500,
         customFilePath: path,
         blendBrownNoise: blend,
+        mixPrimarySoundId: mixPrimaryId,
+        mixSecondarySoundId: mixSecondaryId,
+        mixBalance: mixBalance,
+        soundLabel: activeSoundLabel,
       );
       _scheduleSleepTimer();
     } else {
@@ -597,6 +718,10 @@ class ShushBabyController extends ChangeNotifier {
       if (slot.slotId != slotId) return slot;
       return slot.copyWith(blendWithBrownNoise: blend);
     }).toList();
+    _importedSounds = _importedSounds.map((slot) {
+      if (slot.slotId != slotId) return slot;
+      return slot.copyWith(blendWithBrownNoise: blend);
+    }).toList();
 
     if (_isPlaying && _selectedSound.customSlotId == slotId) {
       final slot = findShushSlot(slotId);
@@ -606,7 +731,162 @@ class ShushBabyController extends ChangeNotifier {
         crossfadeMs: 600,
         customFilePath: slot?.filePath,
         blendBrownNoise: blend,
+        soundLabel: activeSoundLabel,
       );
+    }
+    _persistDebounced();
+    notifyListeners();
+  }
+
+  /// Adds a new custom recording slot beyond the 3 default Shush slots.
+  Future<ShushRecordingSlot> addShushSlot({required String label}) async {
+    final trimmed = label.trim();
+    final slot = ShushRecordingSlot(
+      slotId: 'custom_shush_rec_${DateTime.now().microsecondsSinceEpoch}',
+      label: trimmed.isEmpty ? 'My Recording' : trimmed,
+      hasRecording: false,
+    );
+    _shushSlots = [..._shushSlots, slot];
+    _persistDebounced();
+    notifyListeners();
+    return slot;
+  }
+
+  /// Renames any custom sound (recorded slot, imported audio file, or custom mix).
+  Future<void> renameCustomSound(String id, String newLabel) async {
+    final trimmed = newLabel.trim();
+    if (trimmed.isEmpty) return;
+
+    _shushSlots = _shushSlots.map((s) {
+      if (s.slotId != id) return s;
+      return s.copyWith(label: trimmed);
+    }).toList();
+    _importedSounds = _importedSounds.map((s) {
+      if (s.slotId != id) return s;
+      return s.copyWith(label: trimmed);
+    }).toList();
+    _customMixes = _customMixes.map((m) {
+      if (m.id != id) return m;
+      return m.copyWith(label: trimmed);
+    }).toList();
+
+    _persistDebounced();
+    notifyListeners();
+  }
+
+  /// Creates or updates a saved custom 2-sound mix.
+  Future<CustomSoundMix> saveCustomMix({
+    String? existingId,
+    required String label,
+    required BuiltInSound primarySound,
+    required BuiltInSound secondarySound,
+    required double balance,
+    bool selectAndPlay = true,
+  }) async {
+    final trimmed = label.trim();
+    final effectiveLabel = trimmed.isEmpty
+        ? '${primarySound.label} + ${secondarySound.label}'
+        : trimmed;
+    final mixId = existingId ?? 'custom_mix_${DateTime.now().microsecondsSinceEpoch}';
+    final mix = CustomSoundMix(
+      id: mixId,
+      label: effectiveLabel,
+      primarySound: primarySound,
+      secondarySound: secondarySound,
+      balance: balance.clamp(0.0, 1.0),
+    );
+
+    final exists = _customMixes.any((m) => m.id == mixId);
+    if (exists) {
+      _customMixes = _customMixes.map((m) => m.id == mixId ? mix : m).toList();
+    } else {
+      _customMixes = [..._customMixes, mix];
+    }
+
+    _persistDebounced();
+    notifyListeners();
+    unawaited(_haptic(confirm: true));
+
+    if (selectAndPlay) {
+      await selectSound(SoundSelection.customMix(mix.id));
+    }
+    return mix;
+  }
+
+  /// Streams a temporary live preview of a 2-sound mix while editing.
+  Future<void> previewCustomMix({
+    required BuiltInSound primarySound,
+    required BuiltInSound secondarySound,
+    required double balance,
+    String label = 'Preview Mix',
+  }) async {
+    _isPlaying = true;
+    await _audioEngine.startSound(
+      sound: const SoundSelection.customMix('custom_mix_preview'),
+      volume: _volume,
+      fadeMs: 400,
+      mixPrimarySoundId: primarySound.id,
+      mixSecondarySoundId: secondarySound.id,
+      mixBalance: balance.clamp(0.0, 1.0),
+      soundLabel: label,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteCustomMix(String mixId) async {
+    _customMixes = _customMixes.where((m) => m.id != mixId).toList();
+    if (_selectedSound.customMixId == mixId) {
+      _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
+      if (_isPlaying) {
+        await startAudio(fadeMs: 600);
+      }
+    }
+    _persistDebounced();
+    notifyListeners();
+  }
+
+  /// Imports a user-picked audio file as a new custom looping sound.
+  Future<bool> importCustomSound({
+    required String sourcePath,
+    required String displayName,
+    bool selectAndPlay = false,
+  }) async {
+    final slotId = 'custom_shush_import_${DateTime.now().microsecondsSinceEpoch}';
+    final result = await _audioEngine.importAudioFile(
+      sourcePath: sourcePath,
+      slotId: slotId,
+    );
+    if (result == null) return false;
+    final trimmed = displayName.trim();
+    _importedSounds = [
+      ..._importedSounds,
+      ShushRecordingSlot(
+        slotId: slotId,
+        label: trimmed.isEmpty ? 'My Sound' : trimmed,
+        hasRecording: true,
+        durationSeconds: result.durationSeconds,
+        filePath: result.filePath,
+      ),
+    ];
+    await _deviceControl.hapticConfirm();
+    _persistDebounced();
+    notifyListeners();
+    if (selectAndPlay) {
+      await selectSound(SoundSelection.customShush(slotId));
+    }
+    return true;
+  }
+
+  Future<void> deleteImportedSound(String slotId) async {
+    final slot = findShushSlot(slotId);
+    if (slot == null) return;
+    await _audioEngine.deleteShushRecording(slotId: slotId, filePath: slot.filePath);
+    _importedSounds = _importedSounds.where((s) => s.slotId != slotId).toList();
+    if (_selectedSound.customSlotId == slotId) {
+      _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
+      if (_isPlaying) {
+        await startAudio(fadeMs: 600);
+      }
     }
     _persistDebounced();
     notifyListeners();
@@ -621,14 +901,18 @@ class ShushBabyController extends ChangeNotifier {
       filePath: slot.filePath,
     );
 
-    _shushSlots = _shushSlots.map((s) {
-      if (s.slotId != slotId) return s;
-      return s.copyWith(
-        hasRecording: false,
-        durationSeconds: 0.0,
-        clearFilePath: true,
-      );
-    }).toList();
+    if (isDefaultShushSlot(slotId)) {
+      _shushSlots = _shushSlots.map((s) {
+        if (s.slotId != slotId) return s;
+        return s.copyWith(
+          hasRecording: false,
+          durationSeconds: 0.0,
+          clearFilePath: true,
+        );
+      }).toList();
+    } else {
+      _shushSlots = _shushSlots.where((s) => s.slotId != slotId).toList();
+    }
 
     if (_selectedSound.customSlotId == slotId) {
       _selectedSound = const SoundSelection.builtIn(BuiltInSound.brownNoise);
@@ -683,18 +967,20 @@ class ShushBabyController extends ChangeNotifier {
     try {
       final base = await _deviceControl.getAppDataDirectory();
       if (base == null || base.isEmpty) return;
-      _shushSlots = [
-        for (final slot in _shushSlots)
-          () {
-            final path = slot.filePath;
-            if (!slot.hasRecording || path == null || File(path).existsSync()) {
-              return slot;
-            }
-            final name = path.split(RegExp(r'[\\/]')).last;
-            final candidate = '$base${Platform.pathSeparator}shush_loops${Platform.pathSeparator}$name';
-            return File(candidate).existsSync() ? slot.copyWith(filePath: candidate) : slot;
-          }(),
-      ];
+      ShushRecordingSlot relocate(ShushRecordingSlot slot) {
+        final path = slot.filePath;
+        if (!slot.hasRecording || path == null || File(path).existsSync()) {
+          return slot;
+        }
+        final name = path.split(RegExp(r'[\\/]')).last;
+        final sub = '$base${Platform.pathSeparator}shush_loops${Platform.pathSeparator}$name';
+        if (File(sub).existsSync()) return slot.copyWith(filePath: sub);
+        final root = '$base${Platform.pathSeparator}$name';
+        return File(root).existsSync() ? slot.copyWith(filePath: root) : slot;
+      }
+
+      _shushSlots = _shushSlots.map(relocate).toList();
+      _importedSounds = _importedSounds.map(relocate).toList();
     } catch (_) {}
   }
 
@@ -735,6 +1021,7 @@ class ShushBabyController extends ChangeNotifier {
   void _startFadeToBlackout(int seconds) {
     _sleepBlackoutTimer?.cancel();
     _isFadingToBlackout = true;
+    _lightAutoAdjusted = true;
     const ticks = 30;
     final startBrightness = _brightness;
     var step = 0;
@@ -798,6 +1085,7 @@ class ShushBabyController extends ChangeNotifier {
     _diaperAutoDimTimer?.cancel();
     _sleepBlackoutTimer?.cancel();
     _isFadingToBlackout = false;
+    _lightAutoAdjusted = false;
   }
 
   Future<void> _syncHardwareBrightness() async {
@@ -834,6 +1122,8 @@ class ShushBabyController extends ChangeNotifier {
           for (final entry in _nightModes.entries) entry.key.id: entry.value.toJson(),
         },
         'shushSlots': _shushSlots.map((s) => s.toJson()).toList(),
+        'importedSounds': _importedSounds.map((s) => s.toJson()).toList(),
+        'customMixes': _customMixes.map((m) => m.toJson()).toList(),
       }),
     );
   }

@@ -11,7 +11,10 @@ class NightModeBar extends StatelessWidget {
     required this.activeMode,
     required this.onSelectMode,
     required this.onSaveModeDefault,
+    this.hasUnsavedChanges = false,
   });
+
+  final bool hasUnsavedChanges;
 
   final NightModeType? activeMode;
   final ValueChanged<NightModeType> onSelectMode;
@@ -19,6 +22,7 @@ class NightModeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canSave = activeMode != null && hasUnsavedChanges;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -80,10 +84,62 @@ class NightModeBar extends StatelessWidget {
             );
           }).toList(),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Long-press a mode to save current light & sound as default',
-          style: TextStyle(
+        const SizedBox(height: 8),
+        Semantics(
+          label: activeMode == null
+              ? 'Save settings to mode. Select a mode first.'
+              : 'Save current volume and brightness to ${activeMode!.label} mode',
+          button: true,
+          enabled: canSave,
+          child: GestureDetector(
+            key: const Key('save_mode_settings_button'),
+            onTap: canSave ? () => onSaveModeDefault(activeMode!) : null,
+            child: Opacity(
+              opacity: canSave ? 1.0 : 0.5,
+              child: Container(
+                height: 44,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: ShushBabyColors.cardSurface.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ShushBabyColors.primaryRed),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                        canSave
+                            ? Icons.save_outlined
+                            : Icons.check_circle_outline_rounded,
+                        size: 18,
+                        color: ShushBabyColors.textPrimary),
+                    const SizedBox(width: 6),
+                    Text(
+                      activeMode == null
+                          ? 'Select a mode to save settings'
+                          : (canSave
+                              ? 'Save settings to ${activeMode!.label} mode'
+                              : '${activeMode!.label} settings saved'),
+                      style: const TextStyle(
+                        color: ShushBabyColors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          activeMode == null
+              ? 'Volume & brightness changes can be saved per mode'
+              : (canSave
+                  ? 'You changed volume/brightness — save as ${activeMode!.label} default'
+                  : 'Change volume or brightness to save new defaults'),
+          style: const TextStyle(
             color: ShushBabyColors.textMuted,
             fontSize: 11,
           ),

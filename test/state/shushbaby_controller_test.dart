@@ -17,6 +17,10 @@ class FakeAudioEngine implements AudioEngineService {
   bool playing = false;
   bool lastBlendBrown = false;
   String? lastCustomPath;
+  String? lastMixPrimaryId;
+  String? lastMixSecondaryId;
+  double lastMixBalance = 0.5;
+  String? lastSoundLabel;
   bool recordAllowed = true;
 
   @override
@@ -26,12 +30,20 @@ class FakeAudioEngine implements AudioEngineService {
     int fadeMs = 1800,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   }) async {
     playing = true;
     lastSound = sound;
     lastVolume = volume;
     lastCustomPath = customFilePath;
     lastBlendBrown = blendBrownNoise;
+    lastMixPrimaryId = mixPrimarySoundId;
+    lastMixSecondaryId = mixSecondarySoundId;
+    lastMixBalance = mixBalance;
+    lastSoundLabel = soundLabel;
   }
 
   @override
@@ -51,11 +63,19 @@ class FakeAudioEngine implements AudioEngineService {
     int crossfadeMs = 1500,
     String? customFilePath,
     bool blendBrownNoise = false,
+    String? mixPrimarySoundId,
+    String? mixSecondarySoundId,
+    double mixBalance = 0.5,
+    String? soundLabel,
   }) async {
     lastSound = sound;
     lastVolume = volume;
     lastCustomPath = customFilePath;
     lastBlendBrown = blendBrownNoise;
+    lastMixPrimaryId = mixPrimarySoundId;
+    lastMixSecondaryId = mixSecondarySoundId;
+    lastMixBalance = mixBalance;
+    lastSoundLabel = soundLabel;
   }
 
   @override
@@ -71,6 +91,14 @@ class FakeAudioEngine implements AudioEngineService {
 
   @override
   Future<void> deleteShushRecording({required String slotId, String? filePath}) async {}
+
+  @override
+  Future<RecordedShushResult?> importAudioFile({
+    required String sourcePath,
+    required String slotId,
+  }) async {
+    return RecordedShushResult(filePath: '/local/$slotId.wav', durationSeconds: 30.0);
+  }
 }
 
 class FakeDeviceControl implements DeviceControlService {
@@ -284,5 +312,81 @@ void main() {
     await controller.deleteShushRecording('custom_shush_0');
     expect(controller.findShushSlot('custom_shush_0')!.hasRecording, isFalse);
     expect(controller.selectedSound, const SoundSelection.builtIn(BuiltInSound.brownNoise));
+  });
+
+  test('Custom Sound Mixes save, play, persist across reload, and delete cleanly', () async {
+    final mix = await controller.saveCustomMix(
+      label: 'Cozy Storm',
+      primarySound: BuiltInSound.brownNoise,
+      secondarySound: BuiltInSound.rainThunder,
+      balance: 0.4,
+    );
+
+    expect(controller.customMixes.length, 1);
+    expect(controller.selectedSound, SoundSelection.customMix(mix.id));
+    expect(controller.activeSoundLabel, 'Cozy Storm');
+    expect(audio.lastMixPrimaryId, 'brown_noise');
+    expect(audio.lastMixSecondaryId, 'rain_thunder');
+    expect(audio.lastMixBalance, closeTo(0.4, 0.001));
+    expect(audio.lastSoundLabel, 'Cozy Storm');
+
+    // Reload controller from persisted storage
+    final reloaded = ShushBabyController(
+      audioEngine: audio,
+      deviceControl: device,
+      decibelMeter: decibel,
+      storage: storage,
+      tipJar: FakeTipJar(),
+    );
+    await reloaded.initialize();
+    expect(reloaded.customMixes.length, 1);
+    expect(reloaded.customMixes.first.label, 'Cozy Storm');
+    expect(reloaded.selectedSound, SoundSelection.customMix(mix.id));
+
+    await reloaded.deleteCustomMix(mix.id);
+    expect(reloaded.customMixes, isEmpty);
+    expect(reloaded.selectedSound, const SoundSelection.builtIn(BuiltInSound.brownNoise));
+    reloaded.dispose();
+  });
+
+  test('Imported sounds & extra recording slots support rename, brown blend, and persistence', () async {
+    final imported = await controller.importCustomSound(
+      sourcePath: '/tmp/lullaby.mp3',
+      displayName: 'Lullaby',
+      selectAndPlay: true,
+    );
+    expect(imported, isTrue);
+    expect(controller.importedSounds.length, 1);
+    final importedId = controller.importedSounds.first.slotId;
+
+    await controller.renameCustomSound(importedId, 'Music Box');
+    expect(controller.activeSoundLabel, 'Music Box');
+
+    await controller.toggleShushBrownBlend(importedId, true);
+    expect(controller.findShushSlot(importedId)!.blendWithBrownNoise, isTrue);
+    expect(audio.lastBlendBrown, isTrue);
+
+    final extraSlot = await controller.addShushSlot(label: 'Grandma Shush');
+    expect(controller.shushSlots.length, 4);
+    await controller.startShushRecording(extraSlot.slotId);
+    await controller.stopShushRecording();
+
+    final reloaded = ShushBabyController(
+      audioEngine: audio,
+      deviceControl: device,
+      decibelMeter: decibel,
+      storage: storage,
+      tipJar: FakeTipJar(),
+    );
+    await reloaded.initialize();
+    expect(reloaded.importedSounds.length, 1);
+    expect(reloaded.importedSounds.first.label, 'Music Box');
+    expect(reloaded.importedSounds.first.blendWithBrownNoise, isTrue);
+    expect(reloaded.shushSlots.length, 4);
+    expect(reloaded.findShushSlot(extraSlot.slotId)?.hasRecording, isTrue);
+
+    await reloaded.deleteShushRecording(extraSlot.slotId);
+    expect(reloaded.shushSlots.length, 3);
+    reloaded.dispose();
   });
 }

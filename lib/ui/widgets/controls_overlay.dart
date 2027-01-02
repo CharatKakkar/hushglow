@@ -6,7 +6,7 @@ import '../../state/shushbaby_controller.dart';
 import '../../theme/shushbaby_theme.dart';
 import 'night_mode_bar.dart';
 
-/// Ultra-dim, auto-hiding overlay (5s timeout) shown when the parent taps the screen.
+/// Ultra-dim controls overlay. Stays visible until the screen is locked.
 class ControlsOverlay extends StatelessWidget {
   const ControlsOverlay({
     super.key,
@@ -55,7 +55,6 @@ class ControlsOverlay extends StatelessWidget {
                         icon: Icons.sensors_rounded,
                         label: 'Crib dB',
                         onTap: () {
-                          controller.hideOverlay();
                           onOpenDecibelCheck();
                         },
                       ),
@@ -66,7 +65,6 @@ class ControlsOverlay extends StatelessWidget {
                         icon: Icons.mic_none_rounded,
                         label: 'Shush',
                         onTap: () {
-                          controller.hideOverlay();
                           onOpenShushRecorder();
                         },
                       ),
@@ -77,7 +75,6 @@ class ControlsOverlay extends StatelessWidget {
                         icon: Icons.tune_rounded,
                         label: 'Settings',
                         onTap: () {
-                          controller.hideOverlay();
                           onOpenSettings();
                         },
                       ),
@@ -192,7 +189,6 @@ class ControlsOverlay extends StatelessWidget {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            controller.hideOverlay();
                             onOpenSoundPicker();
                           },
                           child: Column(
@@ -221,7 +217,6 @@ class ControlsOverlay extends StatelessWidget {
                       IconButton(
                         tooltip: 'Choose sound or timer',
                         onPressed: () {
-                          controller.hideOverlay();
                           onOpenSoundPicker();
                         },
                         icon: const Icon(
@@ -238,6 +233,7 @@ class ControlsOverlay extends StatelessWidget {
                   activeMode: controller.activeMode,
                   onSelectMode: controller.activateNightMode,
                   onSaveModeDefault: onOpenSaveToMode,
+                  hasUnsavedChanges: controller.activeModeHasUnsavedChanges,
                 ),
                 const SizedBox(height: 10),
                 const Text(
